@@ -23,8 +23,6 @@ export default function SearchModal() {
     showSearchModal,
     setShowSearchModal,
     companies,
-    invoices,
-    tickets
   } = useData();
 
   const [query, setQuery] = useState("");
@@ -81,53 +79,16 @@ export default function SearchModal() {
       }
     });
 
-    // 2. Search Invoices
-    invoices.forEach(inv => {
-      const company = isAr ? inv.company : inv.companyEn;
-      if (inv.id.toLowerCase().includes(term) || company.toLowerCase().includes(term)) {
-        matches.push({
-          id: inv.id,
-          title: inv.id,
-          subtitle: `${isAr ? "فاتورة لشركة" : "Invoice for"} ${company} · ${inv.total} SAR`,
-          category: "invoices",
-          href: `/dashboard/invoices`
-        });
-      }
-    });
-
-    // 3. Search Tickets
-    tickets.forEach(tk => {
-      const subject = isAr ? tk.subject : tk.subjectEn;
-      const company = isAr ? tk.company : tk.companyEn;
-      if (tk.id.toLowerCase().includes(term) || subject.toLowerCase().includes(term) || company.toLowerCase().includes(term)) {
-        matches.push({
-          id: tk.id,
-          title: subject,
-          subtitle: `${tk.id} · ${company} · ${tk.priority.toUpperCase()}`,
-          category: "tickets",
-          href: `/dashboard/tickets`
-        });
-      }
-    });
-
-    // 4. Search Pages (Static titles)
+    // Enabled pages only.
     const pages = [
       { path: "/dashboard", label: t("dashboard"), labelEn: "Dashboard" },
       { path: "/dashboard/companies", label: t("companies"), labelEn: "Companies" },
       { path: "/dashboard/plans", label: t("plans"), labelEn: "Plans" },
       { path: "/dashboard/subscriptions", label: t("subscriptions"), labelEn: "Subscriptions" },
-      { path: "/dashboard/payments", label: t("payments"), labelEn: "Payments" },
-      { path: "/dashboard/invoices", label: t("invoices"), labelEn: "Invoices" },
       { path: "/dashboard/users", label: t("adminUsers"), labelEn: "Admin Users" },
-      { path: "/dashboard/roles", label: t("roles"), labelEn: "Roles & Permissions" },
-      { path: "/dashboard/domains", label: t("domains"), labelEn: "Domains" },
-      { path: "/dashboard/reports", label: t("reports"), labelEn: "Reports" },
-      { path: "/dashboard/backups", label: t("backups"), labelEn: "Backups" },
+      { path: "/dashboard/approvals", label: isAr ? "الموافقات" : "Approvals", labelEn: "Approvals" },
       { path: "/dashboard/audit-logs", label: t("auditLogs"), labelEn: "Audit Logs" },
-      { path: "/dashboard/tickets", label: t("tickets"), labelEn: "Tickets" },
-      { path: "/dashboard/cms", label: t("cms"), labelEn: "CMS" },
-      { path: "/dashboard/branding", label: t("branding"), labelEn: "Branding" },
-      { path: "/dashboard/settings", label: t("settings"), labelEn: "General Settings" },
+      { path: "/dashboard/security", label: isAr ? "الأمان" : "Security", labelEn: "Security" },
       { path: "/dashboard/profile", label: t("profile"), labelEn: "Profile" }
     ];
 
@@ -146,7 +107,7 @@ export default function SearchModal() {
 
     setResults(matches);
     setSelectedIndex(0);
-  }, [query, companies, invoices, tickets, isAr, t]);
+  }, [query, companies, isAr, t]);
 
   const handleSelect = (item: SearchResultItem) => {
     setShowSearchModal(false);

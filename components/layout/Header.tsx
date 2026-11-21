@@ -19,7 +19,7 @@ function SearchInput() {
   const { t, locale, dir } = useLanguage();
   const isAr = locale === "ar";
   const router = useRouter();
-  const { companies, invoices, tickets } = useData();
+  const { companies } = useData();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResultItem[]>([]);
@@ -67,53 +67,16 @@ function SearchInput() {
       }
     });
 
-    // 2. Search Invoices
-    invoices.forEach(inv => {
-      const company = isAr ? inv.company : inv.companyEn;
-      if (inv.id.toLowerCase().includes(term) || company.toLowerCase().includes(term)) {
-        matches.push({
-          id: inv.id,
-          title: inv.id,
-          subtitle: `${isAr ? "فاتورة لشركة" : "Invoice for"} ${company} · ${inv.total} SAR`,
-          category: "invoices",
-          href: `/dashboard/invoices`
-        });
-      }
-    });
-
-    // 3. Search Tickets
-    tickets.forEach(tk => {
-      const subject = isAr ? tk.subject : tk.subjectEn;
-      const company = isAr ? tk.company : tk.companyEn;
-      if (tk.id.toLowerCase().includes(term) || subject.toLowerCase().includes(term) || company.toLowerCase().includes(term)) {
-        matches.push({
-          id: tk.id,
-          title: subject,
-          subtitle: `${tk.id} · ${company} · ${tk.priority.toUpperCase()}`,
-          category: "tickets",
-          href: `/dashboard/tickets`
-        });
-      }
-    });
-
-    // 4. Search Static Pages
+    // Enabled pages only.
     const pages = [
       { path: "/dashboard", label: t("dashboard"), labelEn: "Dashboard" },
       { path: "/dashboard/companies", label: t("companies"), labelEn: "Companies" },
       { path: "/dashboard/plans", label: t("plans"), labelEn: "Plans" },
       { path: "/dashboard/subscriptions", label: t("subscriptions"), labelEn: "Subscriptions" },
-      { path: "/dashboard/payments", label: t("payments"), labelEn: "Payments" },
-      { path: "/dashboard/invoices", label: t("invoices"), labelEn: "Invoices" },
       { path: "/dashboard/users", label: t("adminUsers"), labelEn: "Admin Users" },
-      { path: "/dashboard/roles", label: t("roles"), labelEn: "Roles & Permissions" },
-      { path: "/dashboard/domains", label: t("domains"), labelEn: "Domains" },
-      { path: "/dashboard/reports", label: t("reports"), labelEn: "Reports" },
-      { path: "/dashboard/backups", label: t("backups"), labelEn: "Backups" },
+      { path: "/dashboard/approvals", label: isAr ? "الموافقات" : "Approvals", labelEn: "Approvals" },
       { path: "/dashboard/audit-logs", label: t("auditLogs"), labelEn: "Audit Logs" },
-      { path: "/dashboard/tickets", label: t("tickets"), labelEn: "Tickets" },
-      { path: "/dashboard/cms", label: t("cms"), labelEn: "CMS" },
-      { path: "/dashboard/branding", label: t("branding"), labelEn: "Branding" },
-      { path: "/dashboard/settings", label: t("settings"), labelEn: "General Settings" },
+      { path: "/dashboard/security", label: isAr ? "الأمان" : "Security", labelEn: "Security" },
       { path: "/dashboard/profile", label: t("profile"), labelEn: "Profile" }
     ];
 
@@ -132,7 +95,7 @@ function SearchInput() {
 
     setResults(matches);
     setSelectedIndex(0);
-  }, [query, companies, invoices, tickets, isAr, t]);
+  }, [query, companies, isAr, t]);
 
   // Click outside listener to auto-close popup dropdown
   useEffect(() => {
@@ -274,15 +237,9 @@ export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }
   const { t, locale, setLocale } = useLanguage();
 
   const [showNotifications, setShowNotifications] = useState(false);
-  const [hasUnread, setHasUnread] = useState(true);
+  const [hasUnread, setHasUnread] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Mock list of active notification alerts
-  const mockNotifications = [
-    { id: 1, type: "ticket", title: "تذكرة دعم فني جديدة", titleEn: "New support ticket TKT-1032", company: "معهد الشرق", companyEn: "East Institute", time: "5m", read: false },
-    { id: 2, type: "payment", title: "عملية دفع ناجحة", titleEn: "Payment success PMT-4029", company: "عقارات الرياض", companyEn: "Riyadh Real Estate", time: "1h", read: false },
-    { id: 3, type: "company", title: "شركة جديدة مسجلة", titleEn: "New company registration", company: "تسويق الخليج", companyEn: "Gulf Marketing", time: "3h", read: true }
-  ];
+  const mockNotifications: Array<{ id: number; type: string; title: string; titleEn: string; company: string; companyEn: string; time: string; read: boolean }> = [];
 
   const titles: Record<string, string> = {
     "/dashboard": t("dashboard"),
@@ -387,6 +344,7 @@ export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }
 
               {/* Notifications List */}
               <div className="divide-y divide-slate-50 max-h-64 overflow-y-auto">
+                {mockNotifications.length === 0 && <p className="px-4 py-6 text-sm text-slate-500">{locale === "ar" ? "لا يوجد صندوق إشعارات مربوط." : "No notification feed is connected."}</p>}
                 {mockNotifications.map((notif) => (
                   <div 
                     key={notif.id} 

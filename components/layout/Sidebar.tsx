@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Building2, Package, CreditCard, FileText,
-  Users, Shield, Globe, Sparkles, BarChart3, Database,
-  ClipboardList, Ticket, Bell, FileEdit, Palette, Settings,
-  Key, User, LogOut, X, PackagePlus, Tag, Activity, Receipt
+  LayoutDashboard, Building2, Package, CreditCard,
+  Users, Shield, ClipboardList, User, LogOut, X
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { cn } from "@/lib/utils";
@@ -19,6 +17,7 @@ type SidebarProps = {
 
 export default function Sidebar({ mobileOpen, desktopCollapsed, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { t, locale } = useLanguage();
 
   const menu = [
@@ -26,22 +25,10 @@ export default function Sidebar({ mobileOpen, desktopCollapsed, onClose }: Sideb
     { href: "/dashboard/companies", label: t("companies"), icon: Building2 },
     { href: "/dashboard/plans", label: t("plans"), icon: Package },
     { href: "/dashboard/subscriptions", label: t("subscriptions"), icon: CreditCard },
-    { href: "/dashboard/addons", label: t("addons" as any), icon: PackagePlus },
-    { href: "/dashboard/coupons", label: t("coupons" as any), icon: Tag },
-    { href: "/dashboard/payments", label: t("payments"), icon: CreditCard },
-    { href: "/dashboard/invoices", label: t("invoices"), icon: FileText },
     { href: "/dashboard/users", label: t("adminUsers"), icon: Users },
-    { href: "/dashboard/affiliates", label: t("affiliates" as any), icon: Users },
-    { href: "/dashboard/roles", label: t("roles"), icon: Shield },
-    { href: "/dashboard/domains", label: t("domains"), icon: Globe },
-    { href: "/dashboard/reports", label: t("reports"), icon: BarChart3 },
-    { href: "/dashboard/backups", label: t("backups"), icon: Database },
+    { href: "/dashboard/approvals", label: locale === "ar" ? "الموافقات" : "Approvals", icon: ClipboardList },
     { href: "/dashboard/audit-logs", label: t("auditLogs"), icon: ClipboardList },
-    { href: "/dashboard/tickets", label: t("tickets"), icon: Ticket },
-    { href: "/dashboard/cms", label: t("cms"), icon: FileEdit },
-    { href: "/dashboard/branding", label: t("branding"), icon: Palette },
-    { href: "/dashboard/settings/billing", label: t("billing" as any), icon: Receipt },
-    { href: "/dashboard/settings", label: t("settings"), icon: Settings },
+    { href: "/dashboard/security", label: locale === "ar" ? "الأمان" : "Security", icon: Shield },
     { href: "/dashboard/profile", label: t("profile"), icon: User },
   ];
 
@@ -115,10 +102,16 @@ export default function Sidebar({ mobileOpen, desktopCollapsed, onClose }: Sideb
               أ
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium truncate">أحمد الراشد</div>
-              <div className="text-[10px] text-slate-500">{t("superAdmin")}</div>
+              <div className="text-sm font-medium truncate">{t("superAdmin")}</div>
             </div>
-            <button className="p-1.5 hover:bg-white/10 rounded-lg cursor-pointer">
+            <button type="button" className="p-1.5 hover:bg-white/10 rounded-lg cursor-pointer" onClick={async () => {
+              const csrf = await fetch("/api/sanctum/csrf-cookie", { credentials: "same-origin", cache: "no-store" });
+              const token = document.cookie.split("; ").find((part) => part.startsWith("XSRF-TOKEN="))?.slice(11);
+              if (csrf.ok && token) {
+                await fetch("/api/v1/super/auth/logout", { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "X-XSRF-TOKEN": decodeURIComponent(token) } });
+              }
+              router.replace("/login");
+            }}>
               <LogOut className="w-3.5 h-3.5 text-slate-500" />
             </button>
           </div>

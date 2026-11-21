@@ -33,6 +33,7 @@ export default function CoreCompanyModal() {
       const response = await fetch("/api/v1/super/companies", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { ...headers, "Idempotency-Key": attempt.current }, body: JSON.stringify({ display_name: name, slug, timezone: "Africa/Cairo", first_admin_email: email, first_admin_display_name: admin, initial_password: initial }) });
       if (!response.ok) throw new Error(`http:${response.status}`);
       attempt.current = null; setUnsettled(false); setPassword(""); setCode(""); setInitial("");
+      window.dispatchEvent(new Event("daleel-companies-refresh"));
       setMessage(ar ? "أُنشئت الشركة. يجب تفعيل حساب المدير الأول." : "Company created. The first administrator must activate their account.");
     } catch (error) {
       const status = error instanceof Error ? error.message : "";
