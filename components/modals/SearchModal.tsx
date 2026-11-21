@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useData } from "@/lib/context/DataContext";
 import { useRouter } from "next/navigation";
@@ -26,8 +26,12 @@ export default function SearchModal() {
   } = useData();
 
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResultItem[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [indexedQuery, setIndexedQuery] = useState(query);
+  if (query !== indexedQuery) {
+    setIndexedQuery(query);
+    setSelectedIndex(0);
+  }
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Global listener for Ctrl+K / ⌘K
@@ -45,21 +49,13 @@ export default function SearchModal() {
   // Focus input when modal opens
   useEffect(() => {
     if (showSearchModal) {
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 50);
-      setQuery("");
-      setResults([]);
-      setSelectedIndex(0);
+      const timer = setTimeout(() => inputRef.current?.focus(), 50);
+      return () => clearTimeout(timer);
     }
   }, [showSearchModal]);
 
-  // Run search query
-  useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      return;
-    }
+  const results = useMemo(() => {
+    if (!query.trim()) return [] as SearchResultItem[];
 
     const term = query.toLowerCase();
     const matches: SearchResultItem[] = [];
@@ -105,8 +101,7 @@ export default function SearchModal() {
       }
     });
 
-    setResults(matches);
-    setSelectedIndex(0);
+    return matches;
   }, [query, companies, isAr, t]);
 
   const handleSelect = (item: SearchResultItem) => {

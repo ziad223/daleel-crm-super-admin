@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState, useRef, useEffect } from "react";
+import React, { Suspense, useState, useRef, useEffect, useMemo } from "react";
 import { Bell, Search, Menu, Ticket, CreditCard, Building2, Check, ExternalLink, CornerDownLeft, LayoutDashboard, FileText, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -22,9 +22,13 @@ function SearchInput() {
   const { companies } = useData();
 
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResultItem[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [indexedQuery, setIndexedQuery] = useState(query);
+  if (query !== indexedQuery) {
+    setIndexedQuery(query);
+    setSelectedIndex(0);
+  }
 
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -42,12 +46,8 @@ function SearchInput() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Run search filter across context logs
-  useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      return;
-    }
+  const results = useMemo(() => {
+    if (!query.trim()) return [] as SearchResultItem[];
 
     const term = query.toLowerCase();
     const matches: SearchResultItem[] = [];
@@ -93,8 +93,7 @@ function SearchInput() {
       }
     });
 
-    setResults(matches);
-    setSelectedIndex(0);
+    return matches;
   }, [query, companies, isAr, t]);
 
   // Click outside listener to auto-close popup dropdown
@@ -166,7 +165,6 @@ function SearchInput() {
         <button 
           onClick={() => {
             setQuery("");
-            setResults([]);
           }}
           className="absolute top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-slate-200 text-slate-400 cursor-pointer"
           style={{ [dir === "rtl" ? "left" : "right"]: 36 }}

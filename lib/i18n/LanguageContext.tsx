@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useSyncExternalStore } from "react";
 import { translations, Locale, TranslationKey } from "./translations";
 
 type LanguageContextType = {
@@ -12,27 +12,32 @@ type LanguageContextType = {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
+function readLocale(): Locale {
+  const saved = window.localStorage.getItem("locale");
+  return saved === "en" ? "en" : "ar";
+}
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("ar");
-
-  useEffect(() => {
-    const saved = localStorage.getItem("locale") as Locale;
-    if (saved === "ar" || saved === "en") {
-      setLocaleState(saved);
-    }
-  }, []);
-
-  const setLocale = (newLocale: Locale) => {
-    setLocaleState(newLocale);
-    localStorage.setItem("locale", newLocale);
-    document.documentElement.lang = newLocale;
-    document.documentElement.dir = newLocale === "ar" ? "rtl" : "ltr";
-  };
+  const locale = useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("daleel-locale", onChange);
+      return () => window.removeEventListener("daleel-locale", onChange);
+    },
+    readLocale,
+    () => "ar" as Locale,
+  );
 
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
   }, [locale]);
+
+  const setLocale = (newLocale: Locale) => {
+    localStorage.setItem("locale", newLocale);
+    document.documentElement.lang = newLocale;
+    document.documentElement.dir = newLocale === "ar" ? "rtl" : "ltr";
+    window.dispatchEvent(new Event("daleel-locale"));
+  };
 
   const t = (key: TranslationKey): string => {
     return translations[locale][key] || key;
