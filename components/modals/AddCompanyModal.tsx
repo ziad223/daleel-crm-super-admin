@@ -153,7 +153,10 @@ export default function AddCompanyModal() {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={(event) => { event.preventDefault(); toast.error(isAr ? "إنشاء الشركة غير متاح حتى يكتمل ربط النواة" : "Company creation is unavailable until Core integration is complete"); }} className="p-5 space-y-4">
+          <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            {isAr ? "هذه الشاشة لم تُربط بعد بإنشاء شركة حقيقي. لن تُحفظ بيانات هنا." : "This screen is not connected to real company creation. No data will be saved here."}
+          </p>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-600">{isAr ? "اسم الشركة (عربي)" : "Company Name (Arabic)"}</label>
@@ -282,6 +285,7 @@ export default function AddCompanyModal() {
 
           <button
             type="submit"
+            disabled
             className="btn-accent w-full py-3 mt-3 flex items-center justify-center gap-1.5 font-bold shadow-md cursor-pointer hover:bg-emerald-600"
           >
             <Plus className="w-4 h-4" />

@@ -1,48 +1,35 @@
-"use client";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import CoreDashboardShell from "@/components/CoreDashboardShell";
 
-import React, { useState } from "react";
-import Sidebar from "@/components/layout/Sidebar";
-import Header from "@/components/layout/Header";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
-import AddCompanyModal from "@/components/modals/AddCompanyModal";
-
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { locale } = useLanguage();
-  
-  // Separate states for desktop and mobile sidebar visibility to prevent SSR/hydration flashes
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
-
-  const handleToggleSidebar = () => {
-    if (window.innerWidth < 1024) {
-      setMobileOpen(!mobileOpen);
-    } else {
-      setDesktopCollapsed(!desktopCollapsed);
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("host");
+  const configured = process.env.CORE_API_INTERNAL_URL;
+  const publicOrigin = process.env.CORE_PUBLIC_ORIGIN;
+  if (!host || !configured || !publicOrigin) redirect("/login");
+  let authenticated = false;
+  try {
+    const upstream = new URL(configured);
+    const publicUrl = new URL(publicOrigin);
+    if (upstream.username || upstream.password || upstream.pathname !== "/" ||
+      (upstream.protocol !== "https:" && !(upstream.protocol === "http:" &&
+        ["127.0.0.1", "localhost"].includes(upstream.hostname))) ||
+      publicUrl.host !== host || publicUrl.pathname !== "/" || publicUrl.username || publicUrl.password ||
+      publicUrl.search || publicUrl.hash || (publicUrl.protocol !== "https:" &&
+        !(publicUrl.protocol === "http:" && (publicUrl.hostname === "127.0.0.1" ||
+          publicUrl.hostname === "localhost" || publicUrl.hostname.endsWith(".localhost"))))) {
+      throw new Error("Core origin invalid");
     }
-  };
-
-  return (
-    <div className="min-h-screen bg-[#F1F5F9] overflow-x-hidden">
-      <Sidebar 
-        mobileOpen={mobileOpen} 
-        desktopCollapsed={desktopCollapsed} 
-        onClose={() => setMobileOpen(false)} 
-      />
-      
-      <div 
-        style={{
-          paddingLeft: !desktopCollapsed ? (locale === "ar" ? 0 : 260) : 0,
-          paddingRight: !desktopCollapsed ? (locale === "ar" ? 260 : 0) : 0
-        }}
-        className="max-lg:!p-0 min-h-screen flex flex-col transition-all duration-300 ease-in-out"
-      >
-        <Header onOpenSidebar={handleToggleSidebar} />
-        <main className="p-4 sm:p-5 md:p-6 flex-1 w-full max-w-full overflow-hidden">
-          {children}
-        </main>
-      </div>
-      
-      <AddCompanyModal />
-    </div>
-  );
+    const response = await fetch(new URL("/api/v1/super/auth/me", publicUrl), {
+      headers: {
+        Origin: publicUrl.origin,
+        Cookie: (await cookies()).toString(),
+      },
+      cache: "no-store",
+    });
+    authenticated = response.ok;
+  } catch { authenticated = false; }
+  if (!authenticated) redirect("/login");
+  return <CoreDashboardShell>{children}</CoreDashboardShell>;
 }

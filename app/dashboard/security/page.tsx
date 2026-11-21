@@ -1,10 +1,10 @@
 "use client";
 
-import { Shield, ShieldAlert, Ban, Activity, Key, Search, Filter } from "lucide-react";
+import { Shield, ShieldAlert, Ban, Key, Filter } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export default function SecurityPage() {
-  const { t, locale } = useLanguage();
+  const { locale } = useLanguage();
   const isAr = locale === "ar";
 
   return (
@@ -92,6 +92,15 @@ export default function SecurityPage() {
 
       {/* Security Policies */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
+        <a href="/dashboard/security/mfa" className="stat-card p-5 border-l-4 border-l-emerald-500 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-600">
+          <div className="flex justify-between items-start mb-2">
+            <div>
+              <h3 className="font-bold text-slate-800">{isAr ? "المصادقة الثنائية للحساب" : "Account two-factor authentication"}</h3>
+              <p className="text-sm text-slate-500 mt-1">{isAr ? "أضف تطبيق مصادقة لحسابك." : "Add an authenticator app to your own account."}</p>
+            </div>
+            <Key className="w-5 h-5 text-emerald-600" aria-hidden="true" />
+          </div>
+        </a>
         <div className="stat-card p-5 border-l-4 border-l-emerald-500">
           <div className="flex justify-between items-start mb-2">
             <div>

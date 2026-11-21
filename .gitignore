@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Retired project-local Graphify generated output (2026-11-20).
+/graphify-out/
