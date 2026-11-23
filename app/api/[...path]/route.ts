@@ -8,6 +8,11 @@ function single(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function allowedInternalHosts(): string[] {
+  const raw = process.env.CORE_API_ALLOWED_INTERNAL_HOSTS ?? "daleel-api,api,127.0.0.1,localhost";
+  return raw.split(",").map((part) => part.trim().toLowerCase()).filter((part) => /^[a-z0-9.-]+$/.test(part));
+}
+
 async function sendToCore(target: URL, method: string, headers: Record<string, string>, body?: ArrayBuffer) {
   return new Promise<{ status: number; headers: IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -51,7 +56,7 @@ async function forward(request: NextRequest, segments: string[]) {
     publicUrl = new URL(publicConfigured);
     if (upstream.username || upstream.password || upstream.search || upstream.hash || upstream.pathname !== "/" ||
       (upstream.protocol !== "https:" && !(upstream.protocol === "http:" &&
-        ["127.0.0.1", "localhost"].includes(upstream.hostname))) ||
+        allowedInternalHosts().includes(upstream.hostname.toLowerCase()))) ||
       publicUrl.username || publicUrl.password || publicUrl.search || publicUrl.hash || publicUrl.pathname !== "/" ||
       (publicUrl.protocol !== "https:" && !(publicUrl.protocol === "http:" &&
         (publicUrl.hostname === "127.0.0.1" || publicUrl.hostname === "localhost" || publicUrl.hostname.endsWith(".localhost"))))) {
@@ -97,6 +102,7 @@ async function forward(request: NextRequest, segments: string[]) {
 type Context = { params: Promise<{ path: string[] }> };
 export async function GET(request: NextRequest, context: Context) { return forward(request, (await context.params).path); }
 export async function POST(request: NextRequest, context: Context) { return forward(request, (await context.params).path); }
+export async function PUT(request: NextRequest, context: Context) { return forward(request, (await context.params).path); }
 export async function PATCH(request: NextRequest, context: Context) { return forward(request, (await context.params).path); }
 export async function DELETE(request: NextRequest, context: Context) { return forward(request, (await context.params).path); }
 

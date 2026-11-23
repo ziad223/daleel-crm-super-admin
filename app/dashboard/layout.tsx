@@ -12,9 +12,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   try {
     const upstream = new URL(configured);
     const publicUrl = new URL(publicOrigin);
+    const allowedInternalHosts = (process.env.CORE_API_ALLOWED_INTERNAL_HOSTS ?? "daleel-api,api,127.0.0.1,localhost")
+      .split(",").map((part) => part.trim().toLowerCase()).filter((part) => /^[a-z0-9.-]+$/.test(part));
     if (upstream.username || upstream.password || upstream.pathname !== "/" ||
       (upstream.protocol !== "https:" && !(upstream.protocol === "http:" &&
-        ["127.0.0.1", "localhost"].includes(upstream.hostname))) ||
+        allowedInternalHosts.includes(upstream.hostname.toLowerCase()))) ||
       publicUrl.host !== host || publicUrl.pathname !== "/" || publicUrl.username || publicUrl.password ||
       publicUrl.search || publicUrl.hash || (publicUrl.protocol !== "https:" &&
         !(publicUrl.protocol === "http:" && (publicUrl.hostname === "127.0.0.1" ||
