@@ -7,10 +7,12 @@ import {
   RefreshCw,
   AlertCircle,
   ShieldCheck,
-  FolderOpen,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { providerGet } from "@/lib/provider-api";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 type EventRow = {
   id: string;
@@ -19,14 +21,6 @@ type EventRow = {
   outcome: string;
   target_type: string;
 };
-
-function outcomeBadge(outcome: string): string {
-  const upper = outcome.toUpperCase();
-  if (upper === "SUCCESS" || upper === "ALLOWED") return "badge badge-success";
-  if (upper === "DENIED" || upper === "FAILURE" || upper === "FAILED")
-    return "badge badge-danger";
-  return "badge badge-info";
-}
 
 export default function AuditPage() {
   const ar = useLanguage().locale === "ar";
@@ -68,36 +62,29 @@ export default function AuditPage() {
 
   return (
     <section className="space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-            <FileSearch className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">
-              {ar ? "سجل التدقيق الأمني" : "Security Audit Logs"}
-            </h1>
-            <p className="text-sm text-slate-500 mt-0.5">
-              {ar
-                ? "سجل غير قابل للتعديل لكافة الأحداث الأمنية والإدارية عبر المنصة."
-                : "Immutable trail of administrative, provisioning, and security events across the platform."}
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void load()}
-          className="btn-outline"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          <span>{ar ? "تحديث السجل" : "Refresh"}</span>
-        </button>
+      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+        <PageHeader
+          icon={<FileSearch className="h-5 w-5" />}
+          title={ar ? "سجل التدقيق الأمني" : "Security Audit Logs"}
+          subtitle={
+            ar
+              ? "سجل غير قابل للتعديل لكافة الأحداث الأمنية والإدارية عبر المنصة."
+              : "Immutable trail of administrative, provisioning, and security events across the platform."
+          }
+          actions={
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void load()}
+              className="btn-outline"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{ar ? "تحديث السجل" : "Refresh"}</span>
+            </button>
+          }
+        />
       </div>
 
-      {/* Error */}
       {error && (
         <div
           role="alert"
@@ -108,17 +95,11 @@ export default function AuditPage() {
         </div>
       )}
 
-      {/* Filter Bar */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="md:col-span-2 relative">
-          <Search
-            className={`w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 ${
-              ar ? "right-3.5" : "left-3.5"
-            }`}
-          />
+          <Search className="pointer-events-none w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
           <input
-            className="input"
-            style={{ paddingInlineStart: "2.5rem" }}
+            className="input ps-10"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
@@ -141,19 +122,18 @@ export default function AuditPage() {
         </select>
       </div>
 
-      {/* Audit Table */}
       <div className="table-wrap overflow-x-auto">
         {loading ? (
-          <div className="p-10 text-center text-sm text-slate-500">
-            {ar ? "جارٍ تحميل أحداث التدقيق…" : "Loading audit events…"}
+          <div className="p-6 space-y-3">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div key={idx} className="h-11 rounded-xl bg-slate-100 animate-pulse" />
+            ))}
           </div>
         ) : visibleRows.length === 0 ? (
-          <div className="p-12 text-center space-y-2">
-            <FolderOpen className="w-10 h-10 text-slate-300 mx-auto" />
-            <p className="font-semibold text-slate-700">
-              {ar ? "لا توجد أحداث تدقيق مطابقة" : "No audit events found"}
-            </p>
-          </div>
+          <EmptyState
+            isSearch={Boolean(query.trim() || outcomeFilter)}
+            searchQuery={query || outcomeFilter}
+          />
         ) : (
           <table className="data-table">
             <thead>
@@ -167,7 +147,7 @@ export default function AuditPage() {
             <tbody>
               {visibleRows.map((row) => (
                 <tr key={row.id}>
-                  <td dir="ltr" className="font-mono text-xs text-slate-500">
+                  <td dir="ltr" className="font-mono text-xs text-slate-500 tabular-nums">
                     {new Date(row.occurred_at).toLocaleString(ar ? "ar-EG" : "en-US")}
                   </td>
                   <td>
@@ -177,10 +157,10 @@ export default function AuditPage() {
                     </span>
                   </td>
                   <td>
-                    <span className="badge badge-neutral font-mono">{row.target_type}</span>
+                    <StatusBadge variant="neutral" label={row.target_type} className="font-mono" />
                   </td>
                   <td>
-                    <span className={outcomeBadge(row.outcome)}>{row.outcome}</span>
+                    <StatusBadge status={row.outcome} dot />
                   </td>
                 </tr>
               ))}

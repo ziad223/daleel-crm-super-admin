@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   MoreHorizontal,
@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { providerSend, type ApiError } from "@/lib/provider-api";
+import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
 
 type Company = { id: string; status: string; display_name: string };
 
@@ -31,6 +31,20 @@ export default function CompanyRowActions({
   const [ticket, setTicket] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [requiresTotp, setRequiresTotp] = useState(true);
+
+  useEffect(() => {
+    if (!open) return;
+    void providerGet<{ data: { step_up_requires_totp?: boolean } }>("/api/v1/super/auth/me")
+      .then((res) => {
+        if (typeof res.data.step_up_requires_totp === "boolean") {
+          setRequiresTotp(res.data.step_up_requires_totp);
+        }
+      })
+      .catch(() => {
+        /* keep strict default */
+      });
+  }, [open]);
 
   async function act(action: "SUSPEND" | "RESUME" | "ARCHIVE") {
     if (busy) return;
@@ -156,25 +170,33 @@ export default function CompanyRowActions({
                     onChange={(event) => setPassword(event.target.value)}
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-600">
-                    {isAr ? "رمز المصادقة *" : "TOTP Code *"}
-                  </label>
-                  <input
-                    className="input font-mono"
-                    dir="ltr"
-                    placeholder="000000"
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                  />
-                </div>
+                {requiresTotp ? (
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-slate-600">
+                      {isAr ? "رمز المصادقة *" : "TOTP Code *"}
+                    </label>
+                    <input
+                      className="input font-mono"
+                      dir="ltr"
+                      placeholder="000000"
+                      value={code}
+                      onChange={(event) => setCode(event.target.value)}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    {isAr
+                      ? "يكفي تأكيد كلمة المرور وفق سياسة الأمان الحالية."
+                      : "Password confirmation only under current MFA policy."}
+                  </div>
+                )}
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
                 {company.status === "ACTIVE" && (
                   <button
                     type="button"
-                    disabled={busy || !reason || !ticket || !password || !code}
+                    disabled={busy || !reason || !ticket || !password || (requiresTotp && !code)}
                     onClick={() => void act("SUSPEND")}
                     className="btn-outline text-amber-700"
                   >
@@ -185,9 +207,9 @@ export default function CompanyRowActions({
                 {company.status === "SUSPENDED" && (
                   <button
                     type="button"
-                    disabled={busy || !reason || !ticket || !password || !code}
+                    disabled={busy || !reason || !ticket || !password || (requiresTotp && !code)}
                     onClick={() => void act("RESUME")}
-                    className="btn-accent"
+                    className="btn-primary"
                   >
                     <PlayCircle className="w-4 h-4" />
                     <span>{isAr ? "استئناف التفعيل" : "Resume"}</span>
@@ -196,7 +218,7 @@ export default function CompanyRowActions({
                 {company.status !== "ARCHIVED" && (
                   <button
                     type="button"
-                    disabled={busy || !reason || !ticket || !password || !code}
+                    disabled={busy || !reason || !ticket || !password || (requiresTotp && !code)}
                     onClick={() => void act("ARCHIVE")}
                     className="btn-danger"
                   >

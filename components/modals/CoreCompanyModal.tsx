@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   Building2,
   X,
@@ -17,7 +17,7 @@ import {
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useData } from "@/lib/context/DataContext";
-import { ensureProviderCsrf } from "@/lib/provider-api";
+import { ensureProviderCsrf, providerGet } from "@/lib/provider-api";
 
 type ErrorPayload = {
   error?: {
@@ -51,6 +51,7 @@ export default function CoreCompanyModal() {
   const [initial, setInitial] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [requiresTotp, setRequiresTotp] = useState(true);
 
   const [message, setMessage] = useState("");
   const [messageKind, setMessageKind] = useState<"error" | "success" | "">("");
@@ -58,6 +59,19 @@ export default function CoreCompanyModal() {
   const [busy, setBusy] = useState(false);
   const [unsettled, setUnsettled] = useState(false);
   const attempt = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!showAddCompanyModal) return;
+    void providerGet<{ data: { step_up_requires_totp?: boolean } }>("/api/v1/super/auth/me")
+      .then((res) => {
+        if (typeof res.data.step_up_requires_totp === "boolean") {
+          setRequiresTotp(res.data.step_up_requires_totp);
+        }
+      })
+      .catch(() => {
+        /* keep strict default */
+      });
+  }, [showAddCompanyModal]);
 
   if (!showAddCompanyModal) return null;
 
@@ -507,22 +521,30 @@ export default function CoreCompanyModal() {
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-600">
-                  {ar ? "رمز تطبيق المصادقة (TOTP) *" : "Authenticator Code *"}
-                </label>
-                <input
-                  required
-                  inputMode="numeric"
-                  maxLength={10}
-                  dir="ltr"
-                  disabled={busy}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="000000"
-                  className="input text-sm font-mono tracking-widest bg-white"
-                />
-              </div>
+              {requiresTotp ? (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    {ar ? "رمز تطبيق المصادقة (TOTP) *" : "Authenticator Code *"}
+                  </label>
+                  <input
+                    required
+                    inputMode="numeric"
+                    maxLength={10}
+                    dir="ltr"
+                    disabled={busy}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="000000"
+                    className="input text-sm font-mono tracking-widest bg-white"
+                  />
+                </div>
+              ) : (
+                <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-600">
+                  {ar
+                    ? "رمز المصادقة الثنائية غير مطلوب حاليًا حسب سياسة الأمان؛ يكفي تأكيد كلمة المرور."
+                    : "TOTP code is not required under the active MFA policy; password confirmation is sufficient."}
+                </div>
+              )}
             </div>
           </div>
 
@@ -539,7 +561,7 @@ export default function CoreCompanyModal() {
             <button
               type="submit"
               disabled={busy}
-              className="btn-accent py-2.5 px-5 shadow-md"
+              className="btn-primary py-2.5 px-5 shadow-sm"
             >
               <Plus className="w-4 h-4" />
               <span>

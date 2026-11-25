@@ -8,10 +8,12 @@ import {
   CheckCircle2,
   RefreshCw,
   AlertCircle,
-  FolderOpen,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { providerGet } from "@/lib/provider-api";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 type Plan = {
   id: string;
@@ -48,36 +50,29 @@ export default function PlansPage() {
 
   return (
     <section className="space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-blue-50 text-[var(--primary)] flex items-center justify-center shrink-0">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">
-              {ar ? "كتالوج الباقات والخطط" : "Subscription Plans Catalog"}
-            </h1>
-            <p className="text-sm text-slate-500 mt-0.5">
-              {ar
-                ? "استعراض باقات التسعير المعتمدة والحدود التشغيلية المطبقة على الشركات."
-                : "Inspect active pricing tiers and server-enforced operational plan quotas."}
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void load()}
-          className="btn-outline"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          <span>{ar ? "تحديث" : "Refresh"}</span>
-        </button>
+      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+        <PageHeader
+          icon={<Layers className="h-5 w-5" />}
+          title={ar ? "كتالوج الباقات والخطط" : "Subscription Plans Catalog"}
+          subtitle={
+            ar
+              ? "استعراض باقات التسعير المعتمدة والحدود التشغيلية المطبقة على الشركات."
+              : "Inspect active pricing tiers and server-enforced operational plan quotas."
+          }
+          actions={
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void load()}
+              className="btn-outline"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{ar ? "تحديث" : "Refresh"}</span>
+            </button>
+          }
+        />
       </div>
 
-      {/* Error */}
       {error && (
         <div
           role="alert"
@@ -88,9 +83,8 @@ export default function PlansPage() {
         </div>
       )}
 
-      {/* Plans Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {Array.from({ length: 3 }).map((_, idx) => (
             <div key={idx} className="stat-card animate-pulse space-y-4">
               <div className="h-6 w-32 rounded bg-slate-200" />
@@ -100,14 +94,13 @@ export default function PlansPage() {
           ))}
         </div>
       ) : plans.length === 0 ? (
-        <div className="stat-card p-12 text-center space-y-2">
-          <FolderOpen className="w-10 h-10 text-slate-300 mx-auto" />
-          <p className="font-semibold text-slate-700">
-            {ar ? "لا توجد باقات مسجلة بعد" : "No subscription plans configured yet"}
-          </p>
+        <div className="stat-card">
+          <EmptyState
+            title={ar ? "لا توجد باقات مسجلة بعد" : "No subscription plans configured yet"}
+          />
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {plans.map((plan) => {
             const isActive = plan.status === "ACTIVE";
             const monthly = (plan.price_monthly_minor / 100).toLocaleString(undefined, {
@@ -115,7 +108,7 @@ export default function PlansPage() {
               maximumFractionDigits: 2,
             });
             return (
-              <article key={plan.id} className="stat-card flex flex-col justify-between space-y-5">
+              <article key={plan.id} className="stat-card flex flex-col justify-between space-y-5 text-start">
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -124,14 +117,18 @@ export default function PlansPage() {
                         {plan.code}
                       </p>
                     </div>
-                    <span className={isActive ? "badge badge-success" : "badge badge-neutral"}>
-                      {isActive ? (ar ? "مفعّلة" : "Active") : plan.status}
-                    </span>
+                    <StatusBadge
+                      status={plan.status}
+                      label={isActive ? (ar ? "مفعّلة" : "Active") : plan.status}
+                      dot
+                    />
                   </div>
 
                   <div className="py-3 border-y border-slate-100">
                     <div className="flex items-baseline gap-1.5" dir="ltr">
-                      <span className="text-3xl font-bold text-[var(--primary)]">{monthly}</span>
+                      <span className="text-3xl font-bold text-[var(--primary)] tabular-nums">
+                        {monthly}
+                      </span>
                       <span className="text-sm font-semibold text-slate-500">
                         {plan.currency} / mo
                       </span>
@@ -144,7 +141,7 @@ export default function PlansPage() {
                         <Users className="w-4 h-4 text-emerald-600" />
                         {ar ? "الحد الأقصى للمستخدمين" : "Max Team Users"}
                       </span>
-                      <strong className="font-mono text-slate-900">
+                      <strong className="font-mono text-slate-900 tabular-nums">
                         {plan.limits.max_users === null || plan.limits.max_users === undefined
                           ? ar
                             ? "غير محدود"
@@ -158,7 +155,7 @@ export default function PlansPage() {
                         <TrendingUp className="w-4 h-4 text-blue-600" />
                         {ar ? "العملاء المحتملون شهريًا" : "Monthly Leads"}
                       </span>
-                      <strong className="font-mono text-slate-900">
+                      <strong className="font-mono text-slate-900 tabular-nums">
                         {plan.limits.max_leads_per_month === null ||
                         plan.limits.max_leads_per_month === undefined
                           ? ar
@@ -176,7 +173,7 @@ export default function PlansPage() {
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                             {k}
                           </span>
-                          <strong className="font-mono text-slate-800">
+                          <strong className="font-mono text-slate-800 tabular-nums">
                             {v === null ? (ar ? "غير محدود" : "Unlimited") : String(v)}
                           </strong>
                         </li>

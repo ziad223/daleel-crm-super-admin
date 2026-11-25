@@ -18,6 +18,10 @@ import {
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StatCard } from "@/components/ui/StatCard";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { FormField } from "@/components/ui/FormField";
 
 type Company = {
   id: string;
@@ -34,6 +38,7 @@ type Plan = { id: string; code: string; display_name: string };
 export default function CompanyDetailPage() {
   const { id } = useParams<{ id: string }>();
   const ar = useLanguage().locale === "ar";
+  const BackIcon = ar ? ArrowRight : ArrowLeft;
   const [company, setCompany] = useState<Company | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [planId, setPlanId] = useState("");
@@ -113,8 +118,13 @@ export default function CompanyDetailPage() {
 
   if (loading && !company) {
     return (
-      <div className="stat-card p-10 text-center text-sm text-slate-500">
-        {ar ? "جارٍ تحميل ملف الشركة…" : "Loading company profile…"}
+      <div className="space-y-6">
+        <div className="h-32 rounded-2xl border border-slate-100 bg-white animate-pulse" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((idx) => (
+            <div key={idx} className="stat-card h-28 animate-pulse" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -136,65 +146,49 @@ export default function CompanyDetailPage() {
 
   return (
     <section className="space-y-6">
-      {/* Top Navigation & Header */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <Link href="/dashboard/companies" className="btn-ghost btn-sm">
-            {ar ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
-            <span>{ar ? "العودة لقائمة الشركات" : "Back to Companies"}</span>
-          </Link>
-          <button
-            type="button"
-            disabled={loading || busy}
-            onClick={() => void load()}
-            className="btn-outline btn-sm"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>{ar ? "تحديث" : "Refresh"}</span>
-          </button>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-lg">
-              {company.display_name.trim().charAt(0).toUpperCase() || "C"}
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-bold text-slate-900">{company.display_name}</h1>
-                <span
-                  className={
-                    company.status === "ACTIVE"
-                      ? "badge badge-success"
-                      : company.status === "SUSPENDED"
-                        ? "badge badge-warning"
-                        : "badge badge-neutral"
-                  }
+      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+        <PageHeader
+          breadcrumb={
+            <Link href="/dashboard/companies" className="inline-flex items-center gap-1.5 hover:text-[var(--primary)]">
+              <BackIcon className="w-3.5 h-3.5" />
+              <span>{ar ? "العودة لقائمة الشركات" : "Back to Companies"}</span>
+            </Link>
+          }
+          icon={<Building2 className="h-5 w-5" />}
+          title={company.display_name}
+          badge={<StatusBadge status={company.status} dot />}
+          subtitle={
+            <span dir="ltr" className="font-mono text-xs">
+              {company.hostname ?? company.slug}
+            </span>
+          }
+          actions={
+            <>
+              <button
+                type="button"
+                disabled={loading || busy}
+                onClick={() => void load()}
+                className="btn-outline"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+                <span>{ar ? "تحديث" : "Refresh"}</span>
+              </button>
+              {hostUrl && (
+                <a
+                  href={hostUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-primary"
                 >
-                  {company.status}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 font-mono mt-0.5" dir="ltr">
-                {company.hostname ?? company.slug}
-              </p>
-            </div>
-          </div>
-
-          {hostUrl && (
-            <a
-              href={hostUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-outline"
-            >
-              <ExternalLink className="w-4 h-4" />
-              <span>{ar ? "فتح مساحة الشركة" : "Open Workspace"}</span>
-            </a>
-          )}
-        </div>
+                  <ExternalLink className="w-4 h-4" />
+                  <span>{ar ? "فتح مساحة الشركة" : "Open Workspace"}</span>
+                </a>
+              )}
+            </>
+          }
+        />
       </div>
 
-      {/* Banners */}
       {error && (
         <div
           role="alert"
@@ -215,65 +209,50 @@ export default function CompanyDetailPage() {
         </div>
       )}
 
-      {/* Summary Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <article className="stat-card space-y-2">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
-            <span>{ar ? "النطاق المعتمد" : "Canonical Host"}</span>
-            <Globe className="w-4 h-4 text-blue-600" />
-          </div>
-          <p className="font-mono text-sm font-bold text-slate-900 truncate" dir="ltr">
-            {company.hostname ?? company.slug}
-          </p>
-        </article>
-
-        <article className="stat-card space-y-2">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
-            <span>{ar ? "الباقة الحالية" : "Assigned Plan"}</span>
-            <Layers className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="text-lg font-bold text-slate-900">
-            {company.plan_code ?? (ar ? "غير مخصصة" : "Unassigned")}
-          </p>
-        </article>
-
-        <article className="stat-card space-y-2">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
-            <span>{ar ? "حالة الاشتراك" : "Subscription Status"}</span>
-            <Building2 className="w-4 h-4 text-indigo-600" />
-          </div>
-          <div>
-            <span
-              className={
-                company.subscription_status === "ACTIVE"
-                  ? "badge badge-success"
-                  : "badge badge-neutral"
-              }
-            >
-              {company.subscription_status ?? (ar ? "غير مفعل" : "Inactive")}
+        <StatCard
+          label={ar ? "النطاق المعتمد" : "Canonical Host"}
+          value={
+            <span dir="ltr" className="font-mono text-sm block truncate">
+              {company.hostname ?? company.slug}
             </span>
-          </div>
-        </article>
+          }
+          tone="primary"
+          icon={<Globe className="w-5 h-5" />}
+        />
 
-        <article className="stat-card space-y-2">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
-            <span>{ar ? "نهاية الفترة الحالية" : "Current Period Ends"}</span>
-            <Calendar className="w-4 h-4 text-amber-600" />
-          </div>
-          <p className="text-sm font-bold text-slate-900">
-            {company.current_period_ends_at
+        <StatCard
+          label={ar ? "الباقة الحالية" : "Assigned Plan"}
+          value={company.plan_code ?? (ar ? "غير مخصصة" : "Unassigned")}
+          tone="emerald"
+          icon={<Layers className="w-5 h-5" />}
+        />
+
+        <StatCard
+          label={ar ? "حالة الاشتراك" : "Subscription Status"}
+          value={company.subscription_status ?? (ar ? "غير مفعل" : "Inactive")}
+          tone="violet"
+          icon={<Building2 className="w-5 h-5" />}
+          badge={<StatusBadge status={company.subscription_status} dot />}
+        />
+
+        <StatCard
+          label={ar ? "نهاية الفترة الحالية" : "Current Period Ends"}
+          value={
+            company.current_period_ends_at
               ? new Date(company.current_period_ends_at).toLocaleDateString(
                   ar ? "ar-EG" : "en-US",
                 )
               : ar
                 ? "بلا تاريخ انتهاء"
-                : "No end date"}
-          </p>
-        </article>
+                : "No end date"
+          }
+          tone="amber"
+          icon={<Calendar className="w-5 h-5" />}
+        />
       </div>
 
-      {/* Subscription Actions Card */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4 text-start">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
             {ar ? "إدارة اشتراك وباقة الشركة" : "Subscription & Plan Actions"}
@@ -286,24 +265,27 @@ export default function CompanyDetailPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end pt-2">
-          <div className="md:col-span-6 space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-600">
-              {ar ? "اختر باقة بديلة لتغيير الخطة" : "Select Replacement Plan"}
-            </label>
-            <select
-              className="input"
-              value={planId}
-              onChange={(event) => setPlanId(event.target.value)}
+          <div className="md:col-span-6">
+            <FormField
+              label={ar ? "اختر باقة بديلة لتغيير الخطة" : "Select Replacement Plan"}
+              htmlFor="company-replacement-plan"
             >
-              <option value="">
-                {ar ? "اختر باقة من القائمة…" : "Choose a replacement plan…"}
-              </option>
-              {plans.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {plan.display_name} ({plan.code})
+              <select
+                id="company-replacement-plan"
+                className="input"
+                value={planId}
+                onChange={(event) => setPlanId(event.target.value)}
+              >
+                <option value="">
+                  {ar ? "اختر باقة من القائمة…" : "Choose a replacement plan…"}
                 </option>
-              ))}
-            </select>
+                {plans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {plan.display_name} ({plan.code})
+                  </option>
+                ))}
+              </select>
+            </FormField>
           </div>
 
           <div className="md:col-span-6 flex flex-wrap items-center gap-3">
@@ -318,7 +300,7 @@ export default function CompanyDetailPage() {
             <button
               type="button"
               disabled={busy}
-              className="btn-accent"
+              className="btn-outline"
               onClick={() => void renewSubscription()}
             >
               {ar ? "تجديد الاشتراك" : "Renew Subscription"}

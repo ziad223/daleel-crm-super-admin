@@ -1,7 +1,9 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { Shield, Lock, Mail, KeyRound, Copy, Check } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { FormField } from "@/components/ui/FormField";
 
 type LoginState = "CREDENTIALS" | "MFA_REQUIRED" | "MFA_ENROLLMENT_REQUIRED" | "RECOVERY_CODES";
 
@@ -86,8 +88,8 @@ export default function LoginPage() {
     } catch {
       setError(
         ar
-          ? "تعذر إتمام المصادقة. تحقق من البيانات والمحاولة."
-          : "Authentication failed. Check your details and try again."
+          ? "تعذر إتمام المصادقة. تحقق من البيانات وأعد المحاولة."
+          : "Authentication failed. Check your credentials and try again.",
       );
     } finally {
       setBusy(false);
@@ -95,121 +97,177 @@ export default function LoginPage() {
   }
 
   return (
-    <main dir={ar ? "rtl" : "ltr"} className="min-h-screen flex items-center justify-center bg-slate-100 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
-        <h1 className="text-2xl font-bold mb-2">{ar ? "دخول إدارة المنصة" : "Platform sign in"}</h1>
-        <p className="text-sm text-slate-600 mb-6">
-          {state === "MFA_ENROLLMENT_REQUIRED"
-            ? ar
-              ? "فعّل تطبيق المصادقة الثنائية لإكمال الدخول الأول."
-              : "Enroll your authenticator app to complete first sign in."
-            : ar
-              ? "قد يطلب الحساب رمز المصادقة إذا فعّل التحقق الثنائي."
-              : "An authenticator code is required when two-factor authentication is enabled."}
-        </p>
-        {error && (
-          <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-red-700">
-            {error}
+    <main
+      dir={ar ? "rtl" : "ltr"}
+      className="min-h-screen flex items-center justify-center bg-[#F1F5F9] p-4"
+    >
+      <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-xl space-y-6 text-start">
+        <div className="space-y-2">
+          <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[var(--primary)]">
+            <Shield className="h-6 w-6" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            {ar ? "دخول إدارة المنصة" : "Platform Administration"}
+          </h1>
+          <p className="text-sm text-slate-500">
+            {state === "MFA_ENROLLMENT_REQUIRED"
+              ? ar
+                ? "فعّل تطبيق المصادقة الثنائية لإكمال الدخول الأول."
+                : "Enroll your authenticator app to complete first sign-in."
+              : state === "MFA_REQUIRED"
+                ? ar
+                  ? "أدخل رمز التحقق الثنائي أو أحد رموز الاسترداد للمتابعة."
+                  : "Enter your authenticator code or a backup recovery code."
+                : ar
+                  ? "سجّل الدخول بحساب مشرف المنصة المعتمد."
+                  : "Sign in with your authorized Super Admin credentials."}
           </p>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm font-medium text-red-700"
+          >
+            {error}
+          </div>
         )}
+
         {state === "RECOVERY_CODES" ? (
-          <div>
-            <p className="mb-2 text-sm">
+          <div className="space-y-4">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-semibold text-amber-900">
               {ar
-                ? "احفظ رموز الاستعادة في مكان آمن؛ تظهر مرة واحدة."
-                : "Save the recovery codes securely; they are shown once."}
-            </p>
-            <ul className="mb-6 space-y-1 font-mono text-sm" dir="ltr">
+                ? "احفظ رموز الاستعادة في مكان آمن؛ تظهر مرة واحدة فقط."
+                : "Save these recovery codes securely; they are shown once."}
+            </div>
+            <ul
+              className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm font-semibold text-slate-800"
+              dir="ltr"
+            >
               {recoveryCodes.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item} className="rounded-lg bg-white px-2.5 py-1.5 border border-slate-100">
+                  {item}
+                </li>
               ))}
             </ul>
             <button
               type="button"
-              className="w-full rounded bg-slate-900 p-3 text-white"
+              className="btn-primary w-full py-3"
               onClick={() => window.location.assign("/dashboard")}
             >
-              {ar ? "متابعة" : "Continue"}
+              {ar ? "متابعة إلى لوحة المنصة" : "Continue to Dashboard"}
             </button>
           </div>
         ) : (
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={(e) => void submit(e)} className="space-y-4">
             {state === "CREDENTIALS" ? (
               <>
-                <label className="block text-sm">
-                  {ar ? "البريد الإلكتروني" : "Email"}
-                  <input
-                    className="mt-1 w-full rounded border p-3"
-                    type="email"
-                    required
-                    autoComplete="username"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    dir="ltr"
-                  />
-                </label>
-                <label className="block text-sm">
-                  {ar ? "كلمة المرور" : "Password"}
-                  <input
-                    className="mt-1 w-full rounded border p-3"
-                    type="password"
-                    required
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                  />
-                </label>
+                <FormField
+                  label={ar ? "البريد الإلكتروني" : "Email Address"}
+                  htmlFor="super-login-email"
+                  required
+                >
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute top-1/2 -translate-y-1/2 end-3.5 h-4 w-4 text-slate-400" />
+                    <input
+                      id="super-login-email"
+                      className="input pe-10"
+                      type="email"
+                      required
+                      autoComplete="username"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      dir="ltr"
+                    />
+                  </div>
+                </FormField>
+
+                <FormField
+                  label={ar ? "كلمة المرور" : "Password"}
+                  htmlFor="super-login-password"
+                  required
+                >
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute top-1/2 -translate-y-1/2 end-3.5 h-4 w-4 text-slate-400" />
+                    <input
+                      id="super-login-password"
+                      className="input pe-10"
+                      type="password"
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      dir="ltr"
+                    />
+                  </div>
+                </FormField>
               </>
             ) : state === "MFA_ENROLLMENT_REQUIRED" ? (
               <>
-                <div className="rounded border bg-slate-50 p-3 text-sm space-y-2">
-                  <p className="text-slate-700">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm space-y-2.5">
+                  <p className="text-xs leading-relaxed text-slate-700">
                     {ar
                       ? "افتح تطبيق Google Authenticator أو Authy واختر «إدخال مفتاح إعداد» (Time-based) ثم أدخل هذا المفتاح:"
                       : "Open Google Authenticator or Authy, choose 'Enter a setup key' (Time-based), and enter this key:"}
                   </p>
-                  <div className="flex items-center justify-between gap-2 rounded bg-white border p-2">
-                    <code className="font-mono text-xs break-all select-all" dir="ltr">
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-white border border-slate-200 p-2.5">
+                    <code className="font-mono text-xs font-semibold break-all select-all text-slate-800" dir="ltr">
                       {enrollSecret}
                     </code>
                     <button
                       type="button"
-                      onClick={copySecret}
-                      className="shrink-0 rounded bg-slate-200 px-2 py-1 text-xs font-medium"
+                      onClick={() => void copySecret()}
+                      className="btn-outline btn-sm shrink-0"
                     >
-                      {copied ? (ar ? "تم النسخ" : "Copied") : ar ? "نسخ" : "Copy"}
+                      {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                      <span>{copied ? (ar ? "تم النسخ" : "Copied") : ar ? "نسخ" : "Copy"}</span>
                     </button>
                   </div>
                 </div>
-                <label className="block text-sm">
-                  {ar ? "أدخل الرمز المكون من 6 أرقام من التطبيق" : "Enter the 6-digit code from your app"}
+
+                <FormField
+                  label={ar ? "أدخل الرمز المكون من 6 أرقام من التطبيق" : "6-Digit Code From Your App"}
+                  htmlFor="super-enroll-code"
+                  required
+                >
                   <input
-                    className="mt-1 w-full rounded border p-3"
+                    id="super-enroll-code"
+                    className="input font-mono tracking-widest"
                     inputMode="numeric"
                     autoComplete="one-time-code"
+                    placeholder="000000"
                     required
                     value={code}
                     onChange={(event) => setCode(event.target.value)}
                     dir="ltr"
                   />
-                </label>
+                </FormField>
               </>
             ) : (
-              <label className="block text-sm">
-                {ar ? "رمز المصادقة" : "Authenticator code"}
-                <input
-                  className="mt-1 w-full rounded border p-3"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
-                  dir="ltr"
-                />
-              </label>
+              <FormField
+                label={ar ? "رمز المصادقة" : "Authenticator / Recovery Code"}
+                htmlFor="super-verify-code"
+                required
+              >
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute top-1/2 -translate-y-1/2 end-3.5 h-4 w-4 text-slate-400" />
+                  <input
+                    id="super-verify-code"
+                    className="input font-mono tracking-widest pe-10"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    required
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    dir="ltr"
+                  />
+                </div>
+              </FormField>
             )}
-            <button disabled={busy} className="w-full rounded bg-slate-900 p-3 text-white disabled:opacity-50">
-              {busy ? (ar ? "جارٍ التحقق..." : "Checking...") : ar ? "متابعة" : "Continue"}
+
+            <button disabled={busy} type="submit" className="btn-primary w-full py-3">
+              {busy ? (ar ? "جارٍ التحقق..." : "Verifying...") : ar ? "متابعة" : "Continue"}
             </button>
           </form>
         )}

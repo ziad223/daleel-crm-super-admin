@@ -9,12 +9,14 @@ import {
   Globe,
   RefreshCw,
   AlertCircle,
-  FolderOpen,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useData } from "@/lib/context/DataContext";
 import { providerGet } from "@/lib/provider-api";
 import CompanyRowActions from "@/components/companies/CompanyRowActions";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 type Company = {
   id: string;
@@ -26,19 +28,20 @@ type Company = {
   subscription_status: string | null;
 };
 
-function companyBadge(status: string, ar: boolean): { className: string; label: string } {
-  if (status === "ACTIVE") return { className: "badge badge-success", label: ar ? "نشطة" : "Active" };
-  if (status === "SUSPENDED") return { className: "badge badge-warning", label: ar ? "معلّقة" : "Suspended" };
-  if (status === "ARCHIVED") return { className: "badge badge-neutral", label: ar ? "مؤرشفة" : "Archived" };
-  return { className: "badge badge-info", label: status };
+function companyStatusLabel(status: string, ar: boolean): string {
+  if (status === "ACTIVE") return ar ? "نشطة" : "Active";
+  if (status === "SUSPENDED") return ar ? "معلّقة" : "Suspended";
+  if (status === "ARCHIVED") return ar ? "مؤرشفة" : "Archived";
+  return status;
 }
 
-function subBadge(status: string | null, ar: boolean): { className: string; label: string } {
-  if (!status) return { className: "badge badge-neutral", label: ar ? "بلا اشتراك" : "None" };
-  if (status === "ACTIVE") return { className: "badge badge-success", label: ar ? "نشط" : "Active" };
-  if (status === "TRIAL" || status === "TRIALING")
-    return { className: "badge badge-info", label: ar ? "تجريبي" : "Trial" };
-  return { className: "badge badge-danger", label: status };
+function subStatusLabel(status: string | null, ar: boolean): string {
+  if (!status) return ar ? "بلا اشتراك" : "None";
+  if (status === "ACTIVE") return ar ? "نشط" : "Active";
+  if (status === "TRIAL" || status === "TRIALING") return ar ? "تجريبي" : "Trial";
+  if (status === "EXPIRED") return ar ? "منتهي" : "Expired";
+  if (status === "CANCELLED") return ar ? "ملغى" : "Cancelled";
+  return status;
 }
 
 export default function CompaniesPage() {
@@ -78,46 +81,39 @@ export default function CompaniesPage() {
 
   return (
     <section className="space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <Building2 className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">
-              {ar ? "إدارة الشركات (Tenants)" : "Companies Directory"}
-            </h1>
-            <p className="text-sm text-slate-500 mt-0.5">
-              {ar
-                ? "استعراض جميع الشركات المؤسسة على المنصة، نطاقاتها الفرعية، وحالات اشتراكها."
-                : "View and manage all provisioned tenant workspaces, subdomains, and subscription tiers."}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            disabled={loading}
-            onClick={load}
-            className="btn-outline"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            <span>{ar ? "تحديث" : "Refresh"}</span>
-          </button>
-          <button
-            type="button"
-            className="btn-accent"
-            onClick={() => setShowAddCompanyModal(true)}
-          >
-            <Plus className="w-4 h-4" />
-            <span>{ar ? "إنشاء شركة" : "Create Company"}</span>
-          </button>
-        </div>
+      <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+        <PageHeader
+          icon={<Building2 className="h-5 w-5" />}
+          title={ar ? "إدارة الشركات (Tenants)" : "Companies Directory"}
+          subtitle={
+            ar
+              ? "استعراض جميع الشركات المؤسسة على المنصة، نطاقاتها الفرعية، وحالات اشتراكها."
+              : "View and manage all provisioned tenant workspaces, subdomains, and subscription tiers."
+          }
+          actions={
+            <>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={load}
+                className="btn-outline"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+                <span>{ar ? "تحديث" : "Refresh"}</span>
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setShowAddCompanyModal(true)}
+              >
+                <Plus className="w-4 h-4" />
+                <span>{ar ? "إنشاء شركة" : "Create Company"}</span>
+              </button>
+            </>
+          }
+        />
       </div>
 
-      {/* Error Alert */}
       {error && (
         <div
           role="alert"
@@ -128,17 +124,11 @@ export default function CompaniesPage() {
         </div>
       )}
 
-      {/* Search & Filter */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="md:col-span-2 relative">
-          <Search
-            className={`w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 ${
-              ar ? "right-3.5" : "left-3.5"
-            }`}
-          />
+          <Search className="pointer-events-none w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
           <input
-            className="input"
-            style={{ paddingInlineStart: "2.5rem" }}
+            className="input ps-10"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={
@@ -161,24 +151,30 @@ export default function CompaniesPage() {
         </select>
       </div>
 
-      {/* Table */}
       <div className="table-wrap overflow-x-auto">
         {loading ? (
-          <div className="p-10 text-center text-sm text-slate-500">
-            {ar ? "جارٍ تحميل سجل الشركات…" : "Loading companies…"}
+          <div className="p-6 space-y-3">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div key={idx} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
+            ))}
           </div>
         ) : visible.length === 0 ? (
-          <div className="p-12 text-center space-y-2">
-            <FolderOpen className="w-10 h-10 text-slate-300 mx-auto" />
-            <p className="font-semibold text-slate-700">
-              {ar ? "لا توجد شركات مطابقة" : "No matching companies found"}
-            </p>
-            <p className="text-xs text-slate-500">
-              {ar
-                ? "جرّب تعديل البحث أو أنشئ شركة جديدة من الزر أعلاه."
-                : "Adjust your search criteria or provision a new company."}
-            </p>
-          </div>
+          <EmptyState
+            isSearch={Boolean(query.trim() || statusFilter)}
+            searchQuery={query || statusFilter}
+            action={
+              !query && !statusFilter ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAddCompanyModal(true)}
+                  className="btn-primary"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>{ar ? "تأسيس أول شركة" : "Provision First Company"}</span>
+                </button>
+              ) : undefined
+            }
+          />
         ) : (
           <table className="data-table">
             <thead>
@@ -191,52 +187,55 @@ export default function CompaniesPage() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((company) => {
-                const cBadge = companyBadge(company.status, ar);
-                const sBadge = subBadge(company.subscription_status, ar);
-                return (
-                  <tr key={company.id}>
-                    <td>
-                      <Link
-                        href={`/dashboard/companies/${company.id}`}
-                        className="flex items-center gap-3 group"
-                      >
-                        <div className="w-9 h-9 rounded-xl bg-blue-50 text-[var(--primary)] flex items-center justify-center font-bold text-sm shrink-0">
-                          {company.display_name.trim().charAt(0).toUpperCase() || "C"}
-                        </div>
-                        <div>
-                          <div className="font-bold text-slate-900 group-hover:text-[var(--primary)] transition-colors">
-                            {company.display_name}
-                          </div>
-                          <div className="text-xs text-slate-400 font-mono" dir="ltr">
-                            {company.slug}
-                          </div>
-                        </div>
-                      </Link>
-                    </td>
-                    <td dir="ltr" className="font-mono text-xs text-slate-600">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Globe className="w-3.5 h-3.5 text-slate-400" />
-                        {company.hostname ?? company.slug}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={cBadge.className}>{cBadge.label}</span>
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-slate-800 text-xs">
-                          {company.plan_code ?? (ar ? "غير محددة" : "Unassigned")}
-                        </span>
-                        <span className={sBadge.className}>{sBadge.label}</span>
+              {visible.map((company) => (
+                <tr key={company.id}>
+                  <td>
+                    <Link
+                      href={`/dashboard/companies/${company.id}`}
+                      className="flex items-center gap-3 group"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-[var(--primary)] flex items-center justify-center font-bold text-sm shrink-0">
+                        {company.display_name.trim().charAt(0).toUpperCase() || "C"}
                       </div>
-                    </td>
-                    <td>
-                      <CompanyRowActions company={company} isAr={ar} onChanged={load} />
-                    </td>
-                  </tr>
-                );
-              })}
+                      <div className="text-start">
+                        <div className="font-bold text-slate-900 group-hover:text-[var(--primary)] transition-colors">
+                          {company.display_name}
+                        </div>
+                        <div className="text-xs text-slate-400 font-mono" dir="ltr">
+                          {company.slug}
+                        </div>
+                      </div>
+                    </Link>
+                  </td>
+                  <td dir="ltr" className="font-mono text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 text-slate-400" />
+                      {company.hostname ?? company.slug}
+                    </span>
+                  </td>
+                  <td>
+                    <StatusBadge
+                      status={company.status}
+                      label={companyStatusLabel(company.status, ar)}
+                      dot
+                    />
+                  </td>
+                  <td>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-slate-800 text-xs">
+                        {company.plan_code ?? (ar ? "غير محددة" : "Unassigned")}
+                      </span>
+                      <StatusBadge
+                        status={company.subscription_status}
+                        label={subStatusLabel(company.subscription_status, ar)}
+                      />
+                    </div>
+                  </td>
+                  <td>
+                    <CompanyRowActions company={company} isAr={ar} onChanged={load} />
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         )}

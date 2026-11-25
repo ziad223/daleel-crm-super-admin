@@ -39,8 +39,8 @@ async function sendToCore(target: URL, method: string, headers: Record<string, s
 // This server route is the only browser-facing bridge to the Core API. It has
 // no database credential and never accepts a tenant selector from the client.
 async function forward(request: NextRequest, segments: string[]) {
-  const allowed = segments[0] === "v1" &&
-    segments[1] === "super" ||
+  const allowed = (segments[0] === "v1" &&
+    (segments[1] === "super" || segments[1] === "provider")) ||
     segments.join("/") === "sanctum/csrf-cookie";
   if (!allowed || segments.some((part) => !/^[A-Za-z0-9._~-]+$/.test(part) || part === "." || part === "..")) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });

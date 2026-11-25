@@ -1,277 +1,254 @@
 "use client";
 
-import React, { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  User,
+  Shield,
+  KeyRound,
+  Clock,
+  RefreshCw,
+  LogOut,
+  AlertCircle,
+  CheckCircle2,
+} from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { User, KeyRound, Monitor, ShieldCheck, Clock, Save, Lock, X, Loader2, CheckCircle2 } from "lucide-react";
-import { toast } from "sonner";
+import { providerGet, providerSend } from "@/lib/provider-api";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StatCard } from "@/components/ui/StatCard";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
-type SessionItem = {
-  id: number;
-  device: string;
-  ip: string;
-  location: string;
-  locationAr: string;
-  status: "active" | "expired";
-  time: string;
+type ProviderMe = {
+  id: string;
+  email: string;
+  status: string;
+  mfa_enrolled: boolean;
+  mfa_policy?: string;
+  step_up_requires_totp?: boolean;
+  authenticated_at: string;
+  absolute_expires_at: string;
+  step_up_valid: boolean;
+  step_up_expires_at: string | null;
+  authorization_version: number;
 };
 
-const initialSessions: SessionItem[] = [
-  { id: 1, device: "Chrome v122 / Windows 11", ip: "192.168.1.45", location: "Riyadh, Saudi Arabia", locationAr: "الرياض، المملكة العربية السعودية", status: "active", time: "2026-07-12 01:10 (Current Session)" },
-  { id: 2, device: "Safari v17 / iPhone 15 Pro", ip: "94.90.12.115", location: "Dubai, UAE", locationAr: "دبي، الإمارات العربية المتحدة", status: "active", time: "2026-07-11 19:40" },
-  { id: 3, device: "Chrome v121 / macOS", ip: "192.168.1.18", location: "Riyadh, Saudi Arabia", locationAr: "الرياض، المملكة العربية السعودية", status: "expired", time: "2026-07-09 10:15" }
-];
-
 export default function ProfilePage() {
-  const { t, locale } = useLanguage();
-  const isAr = locale === "ar";
+  const { locale } = useLanguage();
+  const ar = locale === "ar";
+  const router = useRouter();
 
-  // Account state
-  const [name, setName] = useState("أحمد الراشد");
-  const [email, setEmail] = useState("ahmed@daleelcrm.com");
-  const [phone, setPhone] = useState("+966 50 123 4567");
+  const [me, setMe] = useState<ProviderMe | null>(null);
+  const [capabilities, setCapabilities] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // Passwords state
-  const [currPass, setCurrPass] = useState("");
-  const [newPass, setNewPass] = useState("");
-  const [confPass, setConfPass] = useState("");
-
-  // Operational states (No window alerts/confirms!)
-  const [updating, setUpdating] = useState(false);
-  const [updateProgress, setUpdateProgress] = useState(0);
-  const [updateSuccess, setUpdateSuccess] = useState(false);
-  const [successMsg, setSuccessMsg] = useState("");
-
-  const handleUpdateProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    setUpdating(true);
-    setUpdateProgress(10);
-    setUpdateSuccess(false);
-    setSuccessMsg(isAr ? "تم تحديث بيانات الحساب الشخصية بنجاح!" : "Profile account details updated successfully!");
-
-    const interval = setInterval(() => {
-      setUpdateProgress(prev => {
-        if (prev >= 90) {
-          clearInterval(interval);
-          setUpdateSuccess(true);
-          return 100;
-        }
-        return prev + 30;
-      });
-    }, 300);
-  };
-
-  const handleChangePassword = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currPass || !newPass || !confPass) return;
-    
-    if (newPass !== confPass) {
-      toast.error(isAr ? "كلمة المرور الجديدة غير متطابقة" : "New passwords do not match");
-      return;
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [meRes, authRes] = await Promise.all([
+        providerGet<{ data: ProviderMe }>("/api/v1/super/auth/me"),
+        providerGet<{ data: { capabilities?: string[] } }>("/api/v1/super/auth/authorization"),
+      ]);
+      setMe(meRes.data);
+      setCapabilities(authRes.data.capabilities ?? []);
+    } catch {
+      setError(
+        ar
+          ? "تعذر تحميل بيانات الحساب الحالية. يرجى إعادة تسجيل الدخول."
+          : "Unable to load your active Super Admin session details.",
+      );
+    } finally {
+      setLoading(false);
     }
+  }, [ar]);
 
-    setUpdating(true);
-    setUpdateProgress(10);
-    setUpdateSuccess(false);
-    setSuccessMsg(isAr ? "تم تغيير كلمة المرور للمشرف وتأمين الحساب بنجاح!" : "Password changed and account credentials secured successfully!");
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-    const interval = setInterval(() => {
-      setUpdateProgress(prev => {
-        if (prev >= 90) {
-          clearInterval(interval);
-          setCurrPass("");
-          setNewPass("");
-          setConfPass("");
-          setUpdateSuccess(true);
-          return 100;
-        }
-        return prev + 30;
-      });
-    }, 300);
-  };
+  async function signOut() {
+    try {
+      await providerSend("/api/v1/super/auth/logout", "POST", {});
+    } catch {
+      /* proceed to login page */
+    }
+    router.replace("/login");
+  }
 
   return (
-    <div className="space-y-5">
-      <div className="grid md:grid-cols-12 gap-5 items-start">
-        {/* Account Details form */}
-        <div className="md:col-span-8 space-y-5">
-          <form onSubmit={handleUpdateProfile} className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4">
-            <h3 className="font-bold text-sm text-slate-800 border-b border-slate-50 pb-2 flex items-center gap-2">
-              <User className="w-4 h-4 text-emerald-500" />
-              {isAr ? "الملف الشخصي للمشرف" : "Personal Account Settings"}
-            </h3>
+    <section className="space-y-6">
+      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+        <PageHeader
+          icon={<User className="h-5 w-5" />}
+          title={ar ? "ملف مشرف المنصة والجلسة" : "Administrator Profile & Session"}
+          subtitle={
+            ar
+              ? "بيانات الهوية الفعلية المتصلة بالخادم، صلاحيات التحكم، وحالة الجلسة الأمنية الحالية."
+              : "Live server-authenticated identity, active provider capabilities, and current session boundaries."
+          }
+          actions={
+            <>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void load()}
+                className="btn-outline"
+              >
+                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                <span>{ar ? "تحديث" : "Refresh"}</span>
+              </button>
+              <Link href="/dashboard/security" className="btn-primary">
+                <Shield className="h-4 w-4" />
+                <span>{ar ? "سياسة الأمان و MFA" : "Security & MFA Policy"}</span>
+              </Link>
+            </>
+          }
+        />
+      </div>
 
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600">{isAr ? "الاسم" : "Full Name"}</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="input text-sm text-right"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600">{isAr ? "رقم الجوال" : "Mobile Phone"}</label>
-                <input
-                  type="text"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="input text-sm font-mono"
-                />
-              </div>
-            </div>
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700"
+        >
+          <AlertCircle className="h-5 w-5 shrink-0" />
+          <span className="font-medium">{error}</span>
+        </div>
+      )}
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-600">{isAr ? "البريد الإلكتروني (اسم المستخدم)" : "Email Address"}</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="input text-sm font-mono bg-slate-50 text-slate-500 cursor-not-allowed"
-                disabled
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[1, 2, 3].map((idx) => (
+            <div key={idx} className="stat-card h-28 animate-pulse" />
+          ))}
+        </div>
+      ) : (
+        me && (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <StatCard
+                label={ar ? "حالة الحساب" : "Account Status"}
+                value={me.status === "ACTIVE" ? (ar ? "نشط" : "Active") : me.status}
+                tone="emerald"
+                icon={<CheckCircle2 className="h-5 w-5" />}
+                badge={<StatusBadge status={me.status} dot />}
+                subtitle={
+                  <span dir="ltr" className="font-mono text-xs">
+                    {me.email}
+                  </span>
+                }
+              />
+
+              <StatCard
+                label={ar ? "المصادقة الثنائية للحساب" : "Account MFA Factor"}
+                value={
+                  me.mfa_enrolled
+                    ? ar
+                      ? "مفعّلة"
+                      : "Enrolled"
+                    : ar
+                      ? "غير مفعّلة"
+                      : "Not Enrolled"
+                }
+                tone={me.mfa_enrolled ? "primary" : "slate"}
+                icon={<KeyRound className="h-5 w-5" />}
+                badge={
+                  <StatusBadge
+                    variant={me.mfa_enrolled ? "success" : "neutral"}
+                    label={me.mfa_policy ? me.mfa_policy.toUpperCase() : "MFA"}
+                    dot
+                  />
+                }
+                subtitle={
+                  <Link
+                    href="/dashboard/security/mfa"
+                    className="font-semibold text-[var(--primary)] hover:underline"
+                  >
+                    {ar ? "إدارة تطبيق المصادقة ←" : "Manage authenticator setup →"}
+                  </Link>
+                }
+              />
+
+              <StatCard
+                label={ar ? "صلاحية جلسة الإدارة" : "Session Expiry"}
+                value={new Date(me.absolute_expires_at).toLocaleTimeString(
+                  ar ? "ar-EG" : "en-US",
+                  { hour: "2-digit", minute: "2-digit" },
+                )}
+                tone="amber"
+                icon={<Clock className="h-5 w-5" />}
+                badge={
+                  <StatusBadge
+                    variant={me.step_up_valid ? "success" : "neutral"}
+                    label={
+                      me.step_up_valid
+                        ? ar
+                          ? "تحقق معزز نشط"
+                          : "Step-Up Active"
+                        : ar
+                          ? "جلسة قياسية"
+                          : "Standard Session"
+                    }
+                  />
+                }
+                subtitle={new Date(me.absolute_expires_at).toLocaleDateString(
+                  ar ? "ar-EG" : "en-US",
+                )}
               />
             </div>
 
-            <button type="submit" className="btn-primary btn-sm w-full py-2.5 cursor-pointer shadow-md flex items-center justify-center gap-1.5 font-bold">
-              <Save className="w-4 h-4" />
-              {isAr ? "حفظ التعديلات" : "Save Changes"}
-            </button>
-          </form>
-
-          {/* Connected Sessions */}
-          <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4">
-            <h3 className="font-bold text-sm text-slate-800 border-b border-slate-50 pb-2 flex items-center gap-2">
-              <Clock className="w-4 h-4 text-emerald-500" />
-              {isAr ? "الأجهزة المتصلة والجلسات النشطة" : "Active Connected Devices"}
-            </h3>
-
-            <div className="divide-y divide-slate-100 space-y-3.5">
-              {initialSessions.map((s) => (
-                <div key={s.id} className="flex justify-between items-center pt-3.5 first:pt-0 text-xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-150 flex items-center justify-center text-slate-500">
-                      <Monitor className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-700">{s.device}</div>
-                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">{s.ip} · {isAr ? s.locationAr : s.location}</div>
-                    </div>
-                  </div>
-                  <div className="text-end">
-                    <span className={`badge text-[9px] font-bold ${s.status === "active" ? "badge-success" : "badge-neutral"}`}>
-                      {s.status === "active" ? (isAr ? "نشط" : "Active") : (isAr ? "منتهية" : "Expired")}
-                    </span>
-                    <span className="block text-[8px] text-slate-400 font-mono mt-1">{s.time}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Change password column */}
-        <div className="md:col-span-4 bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4">
-          <h3 className="font-bold text-sm text-slate-800 border-b border-slate-50 pb-2 flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-emerald-500" />
-            {isAr ? "تغيير كلمة المرور" : "Change Password"}
-          </h3>
-
-          <form onSubmit={handleChangePassword} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-600">{isAr ? "كلمة المرور الحالية" : "Current Password"}</label>
-              <div className="relative">
-                <input
-                  type="password"
-                  required
-                  value={currPass}
-                  onChange={(e) => setCurrPass(e.target.value)}
-                  className="input text-sm"
-                />
-                <Lock className="absolute top-1/2 -translate-y-1/2 end-3.5 w-4 h-4 text-slate-300" />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-600">{isAr ? "كلمة المرور الجديدة" : "New Password"}</label>
-              <div className="relative">
-                <input
-                  type="password"
-                  required
-                  value={newPass}
-                  onChange={(e) => setNewPass(e.target.value)}
-                  className="input text-sm"
-                />
-                <Lock className="absolute top-1/2 -translate-y-1/2 end-3.5 w-4 h-4 text-slate-300" />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-600">{isAr ? "تأكيد كلمة المرور الجديدة" : "Confirm New Password"}</label>
-              <div className="relative">
-                <input
-                  type="password"
-                  required
-                  value={confPass}
-                  onChange={(e) => setConfPass(e.target.value)}
-                  className="input text-sm"
-                />
-                <Lock className="absolute top-1/2 -translate-y-1/2 end-3.5 w-4 h-4 text-slate-300" />
-              </div>
-            </div>
-
-            <button type="submit" className="btn-accent w-full py-2.5 mt-2 flex items-center justify-center gap-1.5 cursor-pointer font-bold shadow">
-              <ShieldCheck className="w-4 h-4" />
-              {isAr ? "تحديث كلمة المرور" : "Update Password"}
-            </button>
-          </form>
-        </div>
-      </div>
-
-      {/* Profile Updating Loader Modal */}
-      {updating && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden animate-in fade-in zoom-in-95 duration-150 border border-slate-100 p-5 space-y-4 text-center">
-            {!updateSuccess ? (
-              <div className="space-y-4">
-                <Loader2 className="w-10 h-10 text-emerald-500 animate-spin mx-auto" />
-                <div className="space-y-1.5">
-                  <h4 className="font-bold text-slate-800 text-sm">{isAr ? "جاري التحديث والتأمين" : "Updating Profile Accounts"}</h4>
-                  <p className="text-xs text-slate-400">
-                    {isAr 
-                      ? `جاري حفظ البيانات في قاعدة البيانات وتحديث الجلسة... ${updateProgress}%` 
-                      : `Saving user rows to SQL DB and syncing session... ${updateProgress}%`}
-                  </p>
-                </div>
-                <div className="w-full bg-slate-100 rounded-full h-1.5">
-                  <div className="bg-emerald-500 h-1.5 rounded-full transition-all duration-300" style={{ width: `${updateProgress}%` }} />
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="w-12 h-12 bg-emerald-50 rounded-full flex items-center justify-center mx-auto text-emerald-500 border border-emerald-100">
-                  <CheckCircle2 className="w-6 h-6" />
-                </div>
+            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-5 text-start">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
-                  <h4 className="font-bold text-slate-800 text-sm">{isAr ? "تم تحديث الحساب!" : "Account Saved Successfully!"}</h4>
-                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                    {successMsg}
+                  <h2 className="text-base font-bold text-slate-900">
+                    {ar ? "الصلاحيات المسندة لحسابك" : "Assigned Provider Capabilities"}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {ar
+                      ? "يتم التحقق من هذه الصلاحيات على مستوى قاعدة البيانات والخادم في كل طلب."
+                      : "Enforced server-side and at the PostgreSQL authority layer on every request."}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setUpdating(false)}
-                  className="btn-primary cursor-pointer w-full py-2.5"
-                >
-                  {isAr ? "موافق" : "Done"}
+                <span className="text-xs font-mono text-slate-400">
+                  v{me.authorization_version}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {capabilities.length === 0 ? (
+                  <span className="text-sm text-slate-500">
+                    {ar ? "لا توجد صلاحيات إضافية مسندة." : "No capabilities assigned."}
+                  </span>
+                ) : (
+                  capabilities.map((cap) => (
+                    <StatusBadge
+                      key={cap}
+                      variant="info"
+                      label={cap}
+                      className="font-mono text-xs px-3 py-1"
+                    />
+                  ))
+                )}
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
+                <div className="text-xs text-slate-500">
+                  {ar ? "بدأت الجلسة في: " : "Authenticated at: "}
+                  <span dir="ltr" className="font-mono font-semibold text-slate-700">
+                    {new Date(me.authenticated_at).toLocaleString(ar ? "ar-EG" : "en-US")}
+                  </span>
+                </div>
+                <button type="button" onClick={() => void signOut()} className="btn-danger">
+                  <LogOut className="h-4 w-4" />
+                  <span>{ar ? "تسجيل الخروج الآمن" : "Sign Out"}</span>
                 </button>
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          </>
+        )
       )}
-    </div>
+    </section>
   );
 }

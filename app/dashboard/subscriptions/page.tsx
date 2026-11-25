@@ -13,6 +13,10 @@ import {
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { FormField } from "@/components/ui/FormField";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 type Company = {
   id: string;
@@ -153,36 +157,29 @@ export default function SubscriptionsPage() {
 
   return (
     <section className="space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-            <CreditCard className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">
-              {ar ? "إدارة الاشتراكات واستثناءات الحدود" : "Subscriptions & Quota Overrides"}
-            </h1>
-            <p className="text-sm text-slate-500 mt-0.5">
-              {ar
-                ? "ربط الشركات بباقات المنصة، تجديد الفترات الزمنية، وتخصيص حدود السعة لكل شركة."
-                : "Assign plans to tenant workspaces, renew billing cycles, and configure custom limit overrides."}
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          disabled={loading || busy}
-          onClick={() => void load()}
-          className="btn-outline"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          <span>{ar ? "تحديث" : "Refresh"}</span>
-        </button>
+      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+        <PageHeader
+          icon={<CreditCard className="h-5 w-5" />}
+          title={ar ? "إدارة الاشتراكات واستثناءات الحدود" : "Subscriptions & Quota Overrides"}
+          subtitle={
+            ar
+              ? "ربط الشركات بباقات المنصة، تجديد الفترات الزمنية، وتخصيص حدود السعة لكل شركة."
+              : "Assign plans to tenant workspaces, renew billing cycles, and configure custom limit overrides."
+          }
+          actions={
+            <button
+              type="button"
+              disabled={loading || busy}
+              onClick={() => void load()}
+              className="btn-outline"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{ar ? "تحديث" : "Refresh"}</span>
+            </button>
+          }
+        />
       </div>
 
-      {/* Banners */}
       {errorMsg && (
         <div
           role="alert"
@@ -203,12 +200,11 @@ export default function SubscriptionsPage() {
         </div>
       )}
 
-      {/* Assignment & Override Form Card */}
       <form
         onSubmit={(e) => void assign(e)}
         className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-5"
       >
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3.5">
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-3.5 text-start">
           <Sliders className="w-4 h-4 text-[var(--primary)]" />
           <h2 className="font-bold text-slate-900">
             {ar ? "تعيين أو تحديث اشتراك شركة" : "Assign or Modify Company Subscription"}
@@ -216,11 +212,9 @@ export default function SubscriptionsPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-600">
-              {ar ? "الشركة *" : "Target Company *"}
-            </label>
+          <FormField label={ar ? "الشركة" : "Target Company"} htmlFor="sub-company" required>
             <select
+              id="sub-company"
               required
               className="input"
               value={form.tenant}
@@ -233,13 +227,11 @@ export default function SubscriptionsPage() {
                 </option>
               ))}
             </select>
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-600">
-              {ar ? "الباقة *" : "Subscription Plan *"}
-            </label>
+          <FormField label={ar ? "الباقة" : "Subscription Plan"} htmlFor="sub-plan" required>
             <select
+              id="sub-plan"
               required
               className="input"
               value={form.plan_id}
@@ -252,13 +244,11 @@ export default function SubscriptionsPage() {
                 </option>
               ))}
             </select>
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-600">
-              {ar ? "دورة الفوترة *" : "Billing Cycle *"}
-            </label>
+          <FormField label={ar ? "دورة الفوترة" : "Billing Cycle"} htmlFor="sub-cycle" required>
             <select
+              id="sub-cycle"
               className="input"
               value={form.billing_cycle}
               onChange={(event) =>
@@ -268,15 +258,16 @@ export default function SubscriptionsPage() {
               <option value="MONTHLY">{ar ? "شهري (MONTHLY)" : "Monthly"}</option>
               <option value="ANNUAL">{ar ? "سنوي (ANNUAL)" : "Annual"}</option>
             </select>
-          </div>
+          </FormField>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-600">
-              {ar ? "مفتاح الحد المراد تجاوزه (اختياري)" : "Limit Key Override (Optional)"}
-            </label>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-slate-100">
+          <FormField
+            label={ar ? "مفتاح الحد المراد تجاوزه (اختياري)" : "Limit Key Override (Optional)"}
+            htmlFor="sub-limit-key"
+          >
             <select
+              id="sub-limit-key"
               className="input"
               value={form.key}
               onChange={(event) => setForm({ ...form, key: event.target.value })}
@@ -290,34 +281,36 @@ export default function SubscriptionsPage() {
                   : "Monthly Leads (max_leads_per_month)"}
               </option>
             </select>
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-600">
-              {ar ? "القيمة المخصصة" : "Custom Limit Value"}
-            </label>
+          <FormField
+            label={ar ? "القيمة المخصصة" : "Custom Limit Value"}
+            htmlFor="sub-limit-value"
+          >
             <input
+              id="sub-limit-value"
               type="number"
               min="0"
               dir="ltr"
-              className="input"
+              className="input tabular-nums"
               placeholder={ar ? "اتركه فارغًا لاعتماد حد الباقة" : "Leave blank for default"}
               value={form.value}
               onChange={(event) => setForm({ ...form, value: event.target.value })}
             />
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-600">
-              {ar ? "سبب الاستثناء" : "Override Reason"}
-            </label>
+          <FormField
+            label={ar ? "سبب الاستثناء" : "Override Reason"}
+            htmlFor="sub-limit-reason"
+          >
             <input
+              id="sub-limit-reason"
               className="input"
               placeholder={ar ? "مثال: اتفاقية عميل مؤسسي" : "e.g. Enterprise contract"}
               value={form.reason}
               onChange={(event) => setForm({ ...form, reason: event.target.value })}
             />
-          </div>
+          </FormField>
         </div>
 
         <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
@@ -337,18 +330,21 @@ export default function SubscriptionsPage() {
           >
             {ar ? "تغيير الباقة فقط" : "Change Plan Only"}
           </button>
-          <button type="submit" disabled={busy} className="btn-accent">
+          <button type="submit" disabled={busy} className="btn-primary">
             {busy ? (ar ? "جارٍ الحفظ…" : "Saving…") : ar ? "حفظ وتفعيل الاشتراك" : "Save Subscription"}
           </button>
         </div>
       </form>
 
-      {/* Subscriptions Overview Table */}
       <div className="table-wrap overflow-x-auto">
         {loading ? (
-          <div className="p-10 text-center text-sm text-slate-500">
-            {ar ? "جارٍ تحميل اشتراكات الشركات…" : "Loading company subscriptions…"}
+          <div className="p-6 space-y-3">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
+            ))}
           </div>
+        ) : companies.length === 0 ? (
+          <EmptyState />
         ) : (
           <table className="data-table">
             <thead>
@@ -365,22 +361,19 @@ export default function SubscriptionsPage() {
                 <tr key={company.id}>
                   <td className="font-bold text-slate-900">{company.display_name}</td>
                   <td>
-                    <span className="badge badge-info">
-                      {company.plan_code ?? (ar ? "غير محددة" : "None")}
-                    </span>
+                    <StatusBadge
+                      variant={company.plan_code ? "info" : "neutral"}
+                      label={company.plan_code ?? (ar ? "غير محددة" : "None")}
+                    />
                   </td>
                   <td>
-                    <span
-                      className={
-                        company.subscription_status === "ACTIVE"
-                          ? "badge badge-success"
-                          : "badge badge-neutral"
-                      }
-                    >
-                      {company.subscription_status ?? (ar ? "غير نشط" : "Inactive")}
-                    </span>
+                    <StatusBadge
+                      status={company.subscription_status}
+                      label={company.subscription_status ?? (ar ? "غير نشط" : "Inactive")}
+                      dot
+                    />
                   </td>
-                  <td className="text-slate-600 text-xs">
+                  <td className="text-slate-600 text-xs tabular-nums">
                     {company.current_period_ends_at
                       ? new Date(company.current_period_ends_at).toLocaleDateString(
                           ar ? "ar-EG" : "en-US",
