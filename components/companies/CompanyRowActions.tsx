@@ -2,21 +2,39 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MoreHorizontal, PauseCircle, PlayCircle, Archive } from "lucide-react";
+import {
+  MoreHorizontal,
+  PauseCircle,
+  PlayCircle,
+  Archive,
+  ExternalLink,
+  Shield,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
 import { providerSend, type ApiError } from "@/lib/provider-api";
 
 type Company = { id: string; status: string; display_name: string };
 
-export default function CompanyRowActions({ company, onChanged, isAr }: { company: Company; onChanged: () => void; isAr: boolean }) {
+export default function CompanyRowActions({
+  company,
+  onChanged,
+  isAr,
+}: {
+  company: Company;
+  onChanged: () => void;
+  isAr: boolean;
+}) {
   const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
   const [ticket, setTicket] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
 
   async function act(action: "SUSPEND" | "RESUME" | "ARCHIVE") {
-    setMessage("");
+    if (busy) return;
+    setBusy(true);
     try {
       await providerSend("/api/v1/super/auth/step-up", "POST", { password, code });
       const created = await providerSend<{ data: { id?: string; status?: string } }>(
@@ -26,36 +44,171 @@ export default function CompanyRowActions({ company, onChanged, isAr }: { compan
         crypto.randomUUID(),
       );
       if (created.data.status === "READY" && created.data.id) {
-        await providerSend(`/api/v1/super/lifecycle-operations/${created.data.id}/execute`, "POST", {});
+        await providerSend(
+          `/api/v1/super/lifecycle-operations/${created.data.id}/execute`,
+          "POST",
+          {},
+        );
       }
-      setMessage(isAr ? "سُجّل طلب دورة الحياة." : "The lifecycle request was recorded.");
+      toast.success(
+        isAr
+          ? "تم تنفيذ وتسجيل إجراء دورة الحياة بنجاح."
+          : "Lifecycle operation recorded successfully.",
+      );
+      setReason("");
+      setTicket("");
+      setPassword("");
+      setCode("");
+      setOpen(false);
       onChanged();
     } catch (caught) {
       const error = caught as ApiError;
-      setMessage(error.message || (isAr ? "تعذر تنفيذ الطلب." : "The request could not be completed."));
+      toast.error(
+        error.message ||
+          (isAr ? "تعذر تنفيذ إجراء دورة الحياة." : "Unable to complete lifecycle action."),
+      );
     } finally {
-      setOpen(false);
+      setBusy(false);
     }
   }
 
   return (
-    <div className="relative">
-      <button type="button" onClick={() => setOpen(!open)} className="p-1.5 hover:bg-slate-100 rounded-lg"><MoreHorizontal className="w-4 h-4" /></button>
+    <>
+      <div className="inline-flex items-center gap-1.5">
+        <Link
+          href={`/dashboard/companies/${company.id}`}
+          className="btn-outline btn-sm"
+        >
+          <ExternalLink className="w-3.5 h-3.5" />
+          <span>{isAr ? "إدارة" : "Manage"}</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={isAr ? "إجراءات دورة الحياة" : "Lifecycle actions"}
+          className="btn-ghost btn-sm"
+        >
+          <MoreHorizontal className="w-4 h-4" />
+        </button>
+      </div>
+
       {open && (
-        <div className="absolute z-20 mt-1 w-64 rounded-lg border bg-white p-3 shadow-xl">
-          <Link className="block py-1 text-sm" href={`/dashboard/companies/${company.id}`}>{isAr ? "التفاصيل" : "Details"}</Link>
-          <input className="input mt-2 w-full" placeholder={isAr ? "السبب" : "Reason"} value={reason} onChange={(event) => setReason(event.target.value)} />
-          <input className="input mt-2 w-full" placeholder={isAr ? "مرجع التذكرة" : "Ticket reference"} value={ticket} onChange={(event) => setTicket(event.target.value)} />
-          <input className="input mt-2 w-full" type="password" placeholder={isAr ? "كلمة مرور المنصة" : "Platform password"} value={password} onChange={(event) => setPassword(event.target.value)} />
-          <input className="input mt-2 w-full" placeholder={isAr ? "رمز المصادقة" : "Authenticator code"} value={code} onChange={(event) => setCode(event.target.value)} />
-          <div className="mt-2 flex flex-col gap-1 text-sm">
-            {company.status === "ACTIVE" && <button type="button" onClick={() => void act("SUSPEND")}><PauseCircle className="inline w-4 h-4" /> {isAr ? "تعليق" : "Suspend"}</button>}
-            {company.status === "SUSPENDED" && <button type="button" onClick={() => void act("RESUME")}><PlayCircle className="inline w-4 h-4" /> {isAr ? "استئناف" : "Resume"}</button>}
-            {company.status !== "ARCHIVED" && <button type="button" onClick={() => void act("ARCHIVE")}><Archive className="inline w-4 h-4" /> {isAr ? "أرشفة" : "Archive"}</button>}
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 text-start whitespace-normal"
+          dir={isAr ? "rtl" : "ltr"}
+        >
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2 font-bold text-slate-800 text-sm">
+                <Shield className="w-4 h-4 text-[var(--primary)]" />
+                <span>
+                  {isAr
+                    ? `دورة حياة الشركة: ${company.display_name}`
+                    : `Company Lifecycle: ${company.display_name}`}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setOpen(false)}
+                className="p-1 rounded-lg hover:bg-slate-200 text-slate-400"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5">
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-600">
+                  {isAr ? "سبب الإجراء *" : "Operation Reason *"}
+                </label>
+                <input
+                  className="input"
+                  placeholder={isAr ? "مثال: طلب العميل أو مراجعة الامتثال" : "e.g. Compliance review"}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-600">
+                  {isAr ? "مرجع التذكرة *" : "Ticket Reference *"}
+                </label>
+                <input
+                  className="input font-mono"
+                  dir="ltr"
+                  placeholder="OPS-2026-001"
+                  value={ticket}
+                  onChange={(event) => setTicket(event.target.value)}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    {isAr ? "كلمة مرور المنصة *" : "Platform Password *"}
+                  </label>
+                  <input
+                    className="input"
+                    type="password"
+                    dir="ltr"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    {isAr ? "رمز المصادقة *" : "TOTP Code *"}
+                  </label>
+                  <input
+                    className="input font-mono"
+                    dir="ltr"
+                    placeholder="000000"
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                {company.status === "ACTIVE" && (
+                  <button
+                    type="button"
+                    disabled={busy || !reason || !ticket || !password || !code}
+                    onClick={() => void act("SUSPEND")}
+                    className="btn-outline text-amber-700"
+                  >
+                    <PauseCircle className="w-4 h-4" />
+                    <span>{isAr ? "تعليق الشركة" : "Suspend"}</span>
+                  </button>
+                )}
+                {company.status === "SUSPENDED" && (
+                  <button
+                    type="button"
+                    disabled={busy || !reason || !ticket || !password || !code}
+                    onClick={() => void act("RESUME")}
+                    className="btn-accent"
+                  >
+                    <PlayCircle className="w-4 h-4" />
+                    <span>{isAr ? "استئناف التفعيل" : "Resume"}</span>
+                  </button>
+                )}
+                {company.status !== "ARCHIVED" && (
+                  <button
+                    type="button"
+                    disabled={busy || !reason || !ticket || !password || !code}
+                    onClick={() => void act("ARCHIVE")}
+                    className="btn-danger"
+                  >
+                    <Archive className="w-4 h-4" />
+                    <span>{isAr ? "أرشفة نهائية" : "Archive"}</span>
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}
-      {message && <p className="mt-1 max-w-xs text-xs text-slate-600">{message}</p>}
-    </div>
+    </>
   );
 }
