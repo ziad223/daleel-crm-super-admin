@@ -1,8 +1,9 @@
 "use client";
 
 import React, { Suspense, useState, useRef, useEffect, useMemo } from "react";
-import { Bell, Search, Menu, Ticket, CreditCard, Building2, Check, ExternalLink, CornerDownLeft, LayoutDashboard, FileText, X } from "lucide-react";
+import { Search, Menu, Ticket, Building2, CornerDownLeft, LayoutDashboard, FileText, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
+import { ProviderNotificationBell } from "@/components/notifications/ProviderNotificationBell";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useData } from "@/lib/context/DataContext";
 import { cn } from "@/lib/utils";
@@ -75,6 +76,7 @@ function SearchInput() {
       { path: "/dashboard/subscriptions", label: t("subscriptions"), labelEn: "Subscriptions" },
       { path: "/dashboard/users", label: t("adminUsers"), labelEn: "Admin Users" },
       { path: "/dashboard/approvals", label: isAr ? "الموافقات" : "Approvals", labelEn: "Approvals" },
+      { path: "/dashboard/notifications", label: isAr ? "الإشعارات" : "Notifications", labelEn: "Notifications" },
       { path: "/dashboard/audit-logs", label: t("auditLogs"), labelEn: "Audit Logs" },
       { path: "/dashboard/security", label: isAr ? "الأمان" : "Security", labelEn: "Security" },
       { path: "/dashboard/profile", label: t("profile"), labelEn: "Profile" }
@@ -231,13 +233,7 @@ function SearchInput() {
 
 export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { t, locale, setLocale } = useLanguage();
-
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [hasUnread, setHasUnread] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const mockNotifications: Array<{ id: number; type: string; title: string; titleEn: string; company: string; companyEn: string; time: string; read: boolean }> = [];
 
   const titles: Record<string, string> = {
     "/dashboard": t("dashboard"),
@@ -256,6 +252,7 @@ export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }
     "/dashboard/security": locale === "ar" ? "الأمان وسياسة MFA" : "Security & MFA Policy",
     "/dashboard/security/mfa": locale === "ar" ? "إعداد المصادقة الثنائية" : "MFA Setup",
     "/dashboard/tickets": t("tickets"),
+    "/dashboard/notifications": locale === "ar" ? "الإشعارات" : "Notifications",
     "/dashboard/cms": t("cms"),
     "/dashboard/branding": t("branding"),
     "/dashboard/settings": t("settings"),
@@ -263,19 +260,6 @@ export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }
   };
 
   const title = titles[pathname] || t("dashboard");
-
-  // Close dropdown on click outside
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowNotifications(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
 
   return (
     <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-xl border-b border-slate-100 flex items-center justify-between px-4 sm:px-6 select-none">
@@ -305,104 +289,8 @@ export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }
           <span>{locale === "ar" ? "English" : "العربية"}</span>
         </button>
 
-        {/* Notification Bell Trigger */}
-        <div ref={dropdownRef} className="relative">
-          <button 
-            onClick={() => setShowNotifications(!showNotifications)}
-            className={cn(
-              "relative p-2 rounded-xl hover:bg-slate-100 transition-colors border border-transparent hover:border-slate-100 cursor-pointer",
-              showNotifications && "bg-slate-100 border-slate-100"
-            )}
-            title={locale === "ar" ? "الإشعارات" : "Notifications"}
-          >
-            <Bell className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-slate-600" />
-            {hasUnread && (
-              <span className="absolute top-1.5 end-1.5 w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" />
-            )}
-          </button>
-
-          {/* Notifications Dropdown Card */}
-          {showNotifications && (
-            <div 
-              className={cn(
-                "absolute top-12 z-55 w-80 bg-white rounded-2xl border border-slate-100 shadow-xl overflow-hidden py-1 animate-in fade-in slide-in-from-top-3 duration-200",
-                locale === "ar" ? "left-0 origin-top-left" : "right-0 origin-top-right"
-              )}
-            >
-              {/* Dropdown Header */}
-              <div className="px-4 py-3 bg-slate-50/50 border-b border-slate-100 flex justify-between items-center">
-                <span className="font-bold text-xs text-slate-800">{locale === "ar" ? "آخر التنبيهات" : "System Alerts"}</span>
-                {hasUnread && (
-                  <button 
-                    onClick={() => setHasUnread(false)}
-                    className="text-[10px] text-blue-650 hover:text-blue-800 font-bold flex items-center gap-0.5 cursor-pointer"
-                  >
-                    <Check className="w-3 h-3" />
-                    {locale === "ar" ? "تحديد كقروء" : "Mark read"}
-                  </button>
-                )}
-              </div>
-
-              {/* Notifications List */}
-              <div className="divide-y divide-slate-50 max-h-64 overflow-y-auto">
-                {mockNotifications.length === 0 && <p className="px-4 py-6 text-sm text-slate-500">{locale === "ar" ? "لا يوجد صندوق إشعارات مربوط." : "No notification feed is connected."}</p>}
-                {mockNotifications.map((notif) => (
-                  <div 
-                    key={notif.id} 
-                    className={cn(
-                      "p-3.5 flex gap-3 transition-colors hover:bg-slate-50/50 cursor-pointer",
-                      !notif.read && hasUnread && "bg-blue-50/20"
-                    )}
-                    onClick={() => {
-                      setShowNotifications(false);
-                      if (notif.type === "ticket") router.push("/dashboard/tickets");
-                      if (notif.type === "payment") router.push("/dashboard/payments");
-                      if (notif.type === "company") router.push("/dashboard/companies");
-                    }}
-                  >
-                    <div className={cn(
-                      "w-8 h-8 rounded-lg flex items-center justify-center border shrink-0",
-                      notif.type === "ticket" ? "bg-red-50 border-red-100 text-red-500" :
-                      notif.type === "payment" ? "bg-emerald-50 border-emerald-100 text-emerald-500" :
-                      "bg-blue-50 border-blue-100 text-blue-500"
-                    )}>
-                      {notif.type === "ticket" && <Ticket className="w-4 h-4" />}
-                      {notif.type === "payment" && <CreditCard className="w-4 h-4" />}
-                      {notif.type === "company" && <Building2 className="w-4 h-4" />}
-                    </div>
-
-                    <div className="flex-1 min-w-0 text-start">
-                      <div className="flex justify-between items-baseline">
-                        <p className={cn(
-                          "text-xs truncate",
-                          !notif.read && hasUnread ? "font-bold text-slate-800" : "font-medium text-slate-600"
-                        )}>
-                          {locale === "ar" ? notif.title : notif.titleEn}
-                        </p>
-                        <span className="text-[9px] text-slate-400 font-mono">{notif.time}</span>
-                      </div>
-                      <p className="text-[10px] text-slate-400 mt-0.5 truncate font-semibold">
-                        {locale === "ar" ? `الشركة: ${notif.company}` : `Company: ${notif.companyEn}`}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* View All Actions */}
-              <div 
-                onClick={() => {
-                  setShowNotifications(false);
-                  router.push("/dashboard/notifications");
-                }}
-                className="px-4 py-2 text-center text-[10px] font-bold text-slate-500 hover:text-[var(--primary)] border-t border-slate-100 bg-slate-50/50 flex justify-center items-center gap-1 cursor-pointer transition-colors"
-              >
-                {locale === "ar" ? "عرض كافة الإشعارات والتحليلات" : "View system notification panel"}
-                <ExternalLink className="w-3 h-3" />
-              </div>
-            </div>
-          )}
-        </div>
+        {/* Live Provider Notification Bell */}
+        <ProviderNotificationBell />
       </div>
     </header>
   );
