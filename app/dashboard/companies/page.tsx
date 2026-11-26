@@ -9,11 +9,13 @@ import {
   Globe,
   RefreshCw,
   AlertCircle,
+  FlaskConical,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useData } from "@/lib/context/DataContext";
 import { providerGet } from "@/lib/provider-api";
 import CompanyRowActions from "@/components/companies/CompanyRowActions";
+import DemoSandboxModal from "@/components/modals/DemoSandboxModal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -26,6 +28,8 @@ type Company = {
   hostname: string | null;
   plan_code: string | null;
   subscription_status: string | null;
+  is_demo?: boolean;
+  demo_template?: string | null;
 };
 
 function companyStatusLabel(status: string, ar: boolean): string {
@@ -39,6 +43,7 @@ function subStatusLabel(status: string | null, ar: boolean): string {
   if (!status) return ar ? "بلا اشتراك" : "None";
   if (status === "ACTIVE") return ar ? "نشط" : "Active";
   if (status === "TRIAL" || status === "TRIALING") return ar ? "تجريبي" : "Trial";
+  if (status === "GRACE") return ar ? "فترة سماح" : "Grace";
   if (status === "EXPIRED") return ar ? "منتهي" : "Expired";
   if (status === "CANCELLED") return ar ? "ملغى" : "Cancelled";
   return status;
@@ -53,6 +58,8 @@ export default function CompaniesPage() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [modeFilter, setModeFilter] = useState<"" | "live" | "demo">("");
+  const [showDemoModal, setShowDemoModal] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -72,6 +79,8 @@ export default function CompaniesPage() {
 
   const visible = companies.filter((company) => {
     if (statusFilter && company.status !== statusFilter) return false;
+    if (modeFilter === "demo" && !company.is_demo) return false;
+    if (modeFilter === "live" && company.is_demo) return false;
     const term = query.trim().toLowerCase();
     if (!term) return true;
     return `${company.display_name} ${company.slug} ${company.hostname ?? ""} ${company.plan_code ?? ""}`
@@ -84,11 +93,11 @@ export default function CompaniesPage() {
       <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
         <PageHeader
           icon={<Building2 className="h-5 w-5" />}
-          title={ar ? "إدارة الشركات (Tenants)" : "Companies Directory"}
+          title={ar ? "إدارة الشركات والبيئات التجريبية" : "Companies & Sandbox Directory"}
           subtitle={
             ar
-              ? "استعراض جميع الشركات المؤسسة على المنصة، نطاقاتها الفرعية، وحالات اشتراكها."
-              : "View and manage all provisioned tenant workspaces, subdomains, and subscription tiers."
+              ? "استعراض جميع الشركات المؤسسة، الاشتراكات المخصصة، وبيئات الديمو التفاعلية."
+              : "Manage live tenant workspaces, custom entitlements, and interactive demo sandboxes."
           }
           actions={
             <>
@@ -100,6 +109,14 @@ export default function CompaniesPage() {
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
                 <span>{ar ? "تحديث" : "Refresh"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDemoModal(true)}
+                className="btn-outline border-violet-200 text-violet-700 hover:bg-violet-50"
+              >
+                <FlaskConical className="w-4 h-4" />
+                <span>{ar ? "إنشاء ديمو / تجربة" : "Create Demo / Trial"}</span>
               </button>
               <button
                 type="button"
@@ -124,8 +141,8 @@ export default function CompaniesPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="md:col-span-2 relative">
+      <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div className="md:col-span-6 relative">
           <Search className="pointer-events-none w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
           <input
             className="input ps-10"
@@ -139,12 +156,22 @@ export default function CompaniesPage() {
           />
         </div>
         <select
+          aria-label={ar ? "النوع" : "Workspace type"}
+          className="input md:col-span-3"
+          value={modeFilter}
+          onChange={(e) => setModeFilter(e.target.value as "" | "live" | "demo")}
+        >
+          <option value="">{ar ? "الكل (شركات + ديمو)" : "All Workspaces"}</option>
+          <option value="live">{ar ? "شركات فعلية فقط" : "Live Companies Only"}</option>
+          <option value="demo">{ar ? "بيئات ديمو تفاعلية" : "Demo Sandboxes Only"}</option>
+        </select>
+        <select
           aria-label={ar ? "تصفية حسب الحالة" : "Filter by status"}
-          className="input"
+          className="input md:col-span-3"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
-          <option value="">{ar ? "جميع حالات الشركات" : "All Statuses"}</option>
+          <option value="">{ar ? "جميع الحالات" : "All Statuses"}</option>
           <option value="ACTIVE">{ar ? "نشطة (ACTIVE)" : "Active"}</option>
           <option value="SUSPENDED">{ar ? "معلّقة (SUSPENDED)" : "Suspended"}</option>
           <option value="ARCHIVED">{ar ? "مؤرشفة (ARCHIVED)" : "Archived"}</option>
@@ -160,20 +187,8 @@ export default function CompaniesPage() {
           </div>
         ) : visible.length === 0 ? (
           <EmptyState
-            isSearch={Boolean(query.trim() || statusFilter)}
+            isSearch={Boolean(query.trim() || statusFilter || modeFilter)}
             searchQuery={query || statusFilter}
-            action={
-              !query && !statusFilter ? (
-                <button
-                  type="button"
-                  onClick={() => setShowAddCompanyModal(true)}
-                  className="btn-primary"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>{ar ? "تأسيس أول شركة" : "Provision First Company"}</span>
-                </button>
-              ) : undefined
-            }
           />
         ) : (
           <table className="data-table">
@@ -194,12 +209,24 @@ export default function CompaniesPage() {
                       href={`/dashboard/companies/${company.id}`}
                       className="flex items-center gap-3 group"
                     >
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-[var(--primary)] flex items-center justify-center font-bold text-sm shrink-0">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${
+                          company.is_demo
+                            ? "bg-violet-100 text-violet-700"
+                            : "bg-blue-50 text-[var(--primary)]"
+                        }`}
+                      >
                         {company.display_name.trim().charAt(0).toUpperCase() || "C"}
                       </div>
                       <div className="text-start">
-                        <div className="font-bold text-slate-900 group-hover:text-[var(--primary)] transition-colors">
-                          {company.display_name}
+                        <div className="font-bold text-slate-900 group-hover:text-[var(--primary)] transition-colors flex items-center gap-2">
+                          <span>{company.display_name}</span>
+                          {company.is_demo && (
+                            <StatusBadge
+                              variant="info"
+                              label={ar ? "ديمو" : "Demo"}
+                            />
+                          )}
                         </div>
                         <div className="text-xs text-slate-400 font-mono" dir="ltr">
                           {company.slug}
@@ -240,6 +267,12 @@ export default function CompaniesPage() {
           </table>
         )}
       </div>
+
+      <DemoSandboxModal
+        isOpen={showDemoModal}
+        onClose={() => setShowDemoModal(false)}
+        onCreated={load}
+      />
     </section>
   );
 }

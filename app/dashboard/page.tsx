@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Building2,
   PauseCircle,
-  Archive,
   Layers,
   Clock,
   Plus,
@@ -15,16 +14,38 @@ import {
   CreditCard,
   FileSearch,
   LayoutDashboard,
+  FlaskConical,
+  Coins,
+  CalendarClock,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useData } from "@/lib/context/DataContext";
 import { providerGet } from "@/lib/provider-api";
+import DemoSandboxModal from "@/components/modals/DemoSandboxModal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard, type StatCardTone } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 
+type ExpiringItem = {
+  id: string;
+  display_name: string;
+  slug: string;
+  plan_code: string | null;
+  subscription_status: string;
+  current_period_ends_at: string;
+  days_remaining: number;
+};
+
 type Summary = {
   companies_by_status: Record<string, number> | null;
+  demo_sandboxes?: { total: number; active: number; suspended: number } | null;
+  paid_mrr_by_currency?: Record<string, number>;
+  expiring_soon?: {
+    within_7_days: number;
+    within_14_days: number;
+    within_30_days: number;
+    items: ExpiringItem[];
+  };
   plans: number | null;
   pending_approvals: number | null;
 };
@@ -36,6 +57,7 @@ export default function SuperAdminDashboard() {
   const [data, setData] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showDemoModal, setShowDemoModal] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,6 +84,12 @@ export default function SuperAdminDashboard() {
   }, [load]);
 
   const companies = data?.companies_by_status;
+  const mrrLabel = data?.paid_mrr_by_currency
+    ? Object.entries(data.paid_mrr_by_currency)
+        .map(([curr, amt]) => `${amt.toLocaleString()} ${curr}`)
+        .join(" · ") || "0 SAR"
+    : "0 SAR";
+
   const cards: Array<{
     label: string;
     value: string;
@@ -72,11 +100,39 @@ export default function SuperAdminDashboard() {
   }> = data
     ? [
         {
-          label: ar ? "الشركات النشطة" : "Active Companies",
+          label: ar ? "الشركات الفعلية النشطة" : "Live Active Companies",
           value: companies ? String(companies.ACTIVE ?? 0) : "—",
-          sub: ar ? "نطاقات شركات عاملة حاليًا" : "Live tenant workspaces",
+          sub: ar ? "مستبعد منها بيئات الديمو" : "Excludes demo sandboxes",
           icon: Building2,
           tone: "emerald",
+          href: "/dashboard/companies",
+        },
+        {
+          label: ar ? "الإيراد الشهري المتكرر (MRR)" : "Paid Recurring MRR",
+          value: mrrLabel,
+          sub: ar ? "الاشتراكات الفعلية المدفوعة فقط" : "Active non-demo subscriptions",
+          icon: Coins,
+          tone: "primary",
+          href: "/dashboard/subscriptions",
+        },
+        {
+          label: ar ? "بيئات الديمو التفاعلية" : "Demo Sandboxes",
+          value: data.demo_sandboxes ? String(data.demo_sandboxes.active) : "0",
+          sub: ar
+            ? `إجمالي الديمو: ${data.demo_sandboxes?.total ?? 0}`
+            : `Total provisioned: ${data.demo_sandboxes?.total ?? 0}`,
+          icon: FlaskConical,
+          tone: "violet",
+          href: "/dashboard/companies",
+        },
+        {
+          label: ar ? "اشتراكات تنتهي خلال 14 يومًا" : "Expiring ≤ 14 Days",
+          value: String(data.expiring_soon?.within_14_days ?? 0),
+          sub: ar
+            ? `خلال 7 أيام: ${data.expiring_soon?.within_7_days ?? 0} · خلال 30 يومًا: ${data.expiring_soon?.within_30_days ?? 0}`
+            : `7d: ${data.expiring_soon?.within_7_days ?? 0} · 30d: ${data.expiring_soon?.within_30_days ?? 0}`,
+          icon: CalendarClock,
+          tone: "amber",
           href: "/dashboard/companies",
         },
         {
@@ -84,32 +140,8 @@ export default function SuperAdminDashboard() {
           value: companies ? String(companies.SUSPENDED ?? 0) : "—",
           sub: ar ? "موقوفة مؤقتًا" : "Temporarily paused",
           icon: PauseCircle,
-          tone: "amber",
+          tone: "rose",
           href: "/dashboard/companies",
-        },
-        {
-          label: ar ? "الشركات المؤرشفة" : "Archived Tenants",
-          value: companies ? String(companies.ARCHIVED ?? 0) : "—",
-          sub: ar ? "سجلات محتفظ بها للتدقيق" : "Retained in audit archive",
-          icon: Archive,
-          tone: "slate",
-          href: "/dashboard/companies",
-        },
-        {
-          label: ar ? "باقات المنصة" : "Active Plans",
-          value: data.plans === null ? "—" : String(data.plans),
-          sub: ar ? "خطط التسعير والحدود" : "Configured pricing tiers",
-          icon: Layers,
-          tone: "primary",
-          href: "/dashboard/plans",
-        },
-        {
-          label: ar ? "الموافقات المعلّقة" : "Pending Approvals",
-          value: data.pending_approvals === null ? "—" : String(data.pending_approvals),
-          sub: ar ? "عمليات حوكمة تنتظر المراجعة" : "Dual-control operations",
-          icon: Clock,
-          tone: "violet",
-          href: "/dashboard/approvals",
         },
       ]
     : [];
@@ -119,12 +151,12 @@ export default function SuperAdminDashboard() {
       <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
         <PageHeader
           icon={<LayoutDashboard className="h-5 w-5" />}
-          title={ar ? "لوحة تحكم المنصة المركزية" : "Platform Executive Overview"}
+          title={ar ? "لوحة تحكم المنصة المركزية (SaaS Control Plane)" : "Platform SaaS Control Plane"}
           badge={<StatusBadge variant="success" label={ar ? "المزوّد الرئيسي" : "Super Admin"} dot />}
           subtitle={
             ar
-              ? "إدارة الشركات المشتركة، الباقات، الاشتراكات، وسجل التدقيق الأمني المركزي."
-              : "Monitor multi-tenant companies, subscription plans, lifecycle governance, and security audit events."
+              ? "متابعة الإيرادات المتكررة الفعلية، التجديدات القريبة، الباقات المرنة، وبيئات الديمو التفاعلية."
+              : "Monitor live recurring revenue, upcoming renewals, dynamic plans, and interactive demo sandboxes."
           }
           actions={
             <>
@@ -135,7 +167,15 @@ export default function SuperAdminDashboard() {
                 className="btn-outline"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-                <span>{ar ? "تحديث المؤشرات" : "Refresh"}</span>
+                <span>{ar ? "تحديث" : "Refresh"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDemoModal(true)}
+                className="btn-outline border-violet-200 text-violet-700 hover:bg-violet-50"
+              >
+                <FlaskConical className="w-4 h-4" />
+                <span>{ar ? "إطلاق ديمو / تجربة" : "Launch Demo / Trial"}</span>
               </button>
               <button
                 type="button"
@@ -168,14 +208,7 @@ export default function SuperAdminDashboard() {
       {loading && !data && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {Array.from({ length: 5 }).map((_, idx) => (
-            <div key={idx} className="stat-card animate-pulse space-y-3">
-              <div className="flex justify-between">
-                <div className="h-4 w-24 rounded bg-slate-200" />
-                <div className="h-10 w-10 rounded-xl bg-slate-100" />
-              </div>
-              <div className="h-8 w-16 rounded bg-slate-200" />
-              <div className="h-3 w-28 rounded bg-slate-100" />
-            </div>
+            <div key={idx} className="stat-card animate-pulse space-y-3 h-28" />
           ))}
         </div>
       )}
@@ -208,21 +241,86 @@ export default function SuperAdminDashboard() {
         </div>
       )}
 
+      {/* Expiring Soon Renewal Radar */}
+      {data?.expiring_soon && data.expiring_soon.items.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4 text-start">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                {ar ? "رادار التجديدات والاشتراكات القريبة من الانتهاء (خلال 30 يومًا)" : "Upcoming Renewals Radar (Next 30 Days)"}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {ar
+                  ? "شركات فعلية يقترب موعد تجديد اشتراكها مرتبة حسب الأقرب انتهاءً."
+                  : "Live tenant subscriptions approaching period end, sorted by urgency."}
+              </p>
+            </div>
+          </div>
+
+          <div className="table-wrap overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{ar ? "الشركة" : "Company"}</th>
+                  <th>{ar ? "الباقة" : "Plan"}</th>
+                  <th>{ar ? "الحالة" : "Status"}</th>
+                  <th>{ar ? "تاريخ الانتهاء" : "Ends At"}</th>
+                  <th>{ar ? "الأيام المتبقية" : "Days Left"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.expiring_soon.items.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <Link
+                        href={`/dashboard/companies/${item.id}`}
+                        className="font-bold text-[var(--primary)] hover:underline"
+                      >
+                        {item.display_name}
+                      </Link>
+                    </td>
+                    <td className="font-mono text-xs uppercase">{item.plan_code ?? "—"}</td>
+                    <td>
+                      <StatusBadge status={item.subscription_status} />
+                    </td>
+                    <td className="text-xs text-slate-600">
+                      {new Date(item.current_period_ends_at).toLocaleDateString(
+                        ar ? "ar-SA" : "en-US",
+                      )}
+                    </td>
+                    <td>
+                      <StatusBadge
+                        variant={item.days_remaining <= 7 ? "danger" : "warning"}
+                        label={
+                          ar
+                            ? `${item.days_remaining} يوم`
+                            : `${item.days_remaining}d remaining`
+                        }
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Link
-          href="/dashboard/companies"
+          href="/dashboard/plans"
           className="stat-card flex items-center justify-between gap-4 text-start"
         >
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <Building2 className="w-5 h-5" />
+              <Layers className="w-5 h-5" />
             </div>
             <div>
               <h2 className="font-bold text-slate-900 text-sm">
-                {ar ? "سجل الشركات والنطاقات" : "Tenant Directory"}
+                {ar ? "محرر الباقات والتسعير والمزايا" : "Dynamic Plans & Feature Matrix"}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                {ar ? "استعراض الشركات وتفاصيل النطاقات الفرعية" : "Inspect tenant domains, plans & status"}
+                {ar ? "تحديث الأسعار والحدود مع حماية المشتركين الحاليين" : "Edit pricing, quotas & default feature flags"}
               </p>
             </div>
           </div>
@@ -269,6 +367,12 @@ export default function SuperAdminDashboard() {
           <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
         </Link>
       </div>
+
+      <DemoSandboxModal
+        isOpen={showDemoModal}
+        onClose={() => setShowDemoModal(false)}
+        onCreated={() => void load()}
+      />
     </section>
   );
 }
