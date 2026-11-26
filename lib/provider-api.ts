@@ -57,22 +57,27 @@ export async function providerSend<T>(
   idempotencyKey?: string,
 ): Promise<T> {
   let token = await ensureProviderCsrf(false);
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   const buildHeaders = (xsrf: string): Record<string, string> => {
     const headers: Record<string, string> = {
       Accept: "application/json",
-      "Content-Type": "application/json",
       "X-XSRF-TOKEN": xsrf,
     };
+    if (!isFormData && body !== undefined) {
+      headers["Content-Type"] = "application/json";
+    }
     if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
     return headers;
   };
+
+  const payload = body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body);
 
   let response = await fetch(path, {
     method,
     credentials: "same-origin",
     cache: "no-store",
     headers: buildHeaders(token),
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: payload,
   });
 
   if (response.status === 419) {
@@ -82,7 +87,7 @@ export async function providerSend<T>(
       credentials: "same-origin",
       cache: "no-store",
       headers: buildHeaders(token),
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: payload,
     });
   }
 

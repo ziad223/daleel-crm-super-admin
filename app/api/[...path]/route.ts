@@ -4,6 +4,9 @@ import { request as httpsRequest } from "node:https";
 
 export const runtime = "nodejs";
 
+const MAX_JSON_BODY_BYTES = 1024 * 1024;
+const MAX_MULTIPART_BODY_BYTES = 10 * 1024 * 1024;
+
 function single(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -22,7 +25,7 @@ async function sendToCore(target: URL, method: string, headers: Record<string, s
     }, (response) => {
       response.on("data", (chunk: Buffer) => {
         size += chunk.length;
-        if (size > 4 * 1024 * 1024) response.destroy(new Error("Core response too large"));
+        if (size > 6 * 1024 * 1024) response.destroy(new Error("Core response too large"));
         else chunks.push(chunk);
       });
       response.on("error", reject);
@@ -72,23 +75,49 @@ async function forward(request: NextRequest, segments: string[]) {
     (!["GET", "HEAD"].includes(request.method) && suppliedOrigin !== origin)) {
     return NextResponse.json({ error: "Origin denied" }, { status: 403 });
   }
-  const headers: Record<string, string> = { Accept: "application/json", Host: publicUrl.host, Origin: origin };
+
+  const isAttachmentGet = request.method === "GET" &&
+    segments[0] === "v1" &&
+    (segments[1] === "provider" || segments[1] === "super") &&
+    segments[2] === "tickets" &&
+    segments[3] === "attachments";
+
+  const headers: Record<string, string> = {
+    Accept: isAttachmentGet ? "image/webp,image/png,image/jpeg,application/json;q=0.9,*/*;q=0.1" : "application/json",
+    Host: publicUrl.host,
+    Origin: origin,
+  };
   for (const name of ["content-type", "cookie", "x-xsrf-token", "idempotency-key", "x-request-id"]) {
     const value = request.headers.get(name);
     if (value) headers[name] = value;
   }
+
+  const contentType = headers["content-type"] ?? "";
+  const isMultipart = /^multipart\/form-data\b/i.test(contentType);
+  const maxBodyBytes = isMultipart ? MAX_MULTIPART_BODY_BYTES : MAX_JSON_BODY_BYTES;
+
   const target = new URL(segments.join("/") === "sanctum/csrf-cookie"
     ? "/sanctum/csrf-cookie" : `/api/${segments.join("/")}`, upstream);
   target.search = request.nextUrl.search;
   try {
     const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
-    if (body && body.byteLength > 1024 * 1024) return NextResponse.json({ error: "Request too large" }, { status: 413 });
+    if (body && body.byteLength > maxBodyBytes) return NextResponse.json({ error: "Request too large" }, { status: 413 });
+    if (body) headers["content-length"] = String(body.byteLength);
     const response = await sendToCore(target, request.method, headers, body);
     const noBody = request.method === "HEAD" || [204, 304].includes(response.status);
     const result = new NextResponse(noBody ? null : new Uint8Array(response.body), { status: response.status });
-    result.headers.set("Cache-Control", "no-store");
     const type = single(response.headers["content-type"]);
+    const isBinaryImage = Boolean(type && /^image\/(png|jpeg|webp)\b/i.test(type));
+    const upstreamCacheControl = single(response.headers["cache-control"]);
+    result.headers.set(
+      "Cache-Control",
+      isBinaryImage && upstreamCacheControl ? upstreamCacheControl : "no-store",
+    );
     if (type) result.headers.set("Content-Type", type);
+    const nosniff = single(response.headers["x-content-type-options"]);
+    if (nosniff || isBinaryImage) {
+      result.headers.set("X-Content-Type-Options", nosniff ?? "nosniff");
+    }
     const cookies = response.headers["set-cookie"];
     for (const cookie of Array.isArray(cookies) ? cookies : cookies ? [cookies] : []) result.headers.append("Set-Cookie", cookie);
     const requestId = single(response.headers["x-request-id"]);
@@ -105,4 +134,3 @@ export async function POST(request: NextRequest, context: Context) { return forw
 export async function PUT(request: NextRequest, context: Context) { return forward(request, (await context.params).path); }
 export async function PATCH(request: NextRequest, context: Context) { return forward(request, (await context.params).path); }
 export async function DELETE(request: NextRequest, context: Context) { return forward(request, (await context.params).path); }
-

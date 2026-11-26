@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Building2, Package, CreditCard,
-  Users, Shield, ClipboardList, User, LogOut, X
+  Users, Shield, ClipboardList, User, LogOut, X,
+  FileText, Receipt, LifeBuoy, Megaphone
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,10 @@ export default function Sidebar({ mobileOpen, desktopCollapsed, onClose }: Sideb
     { href: "/dashboard/companies", label: t("companies"), icon: Building2 },
     { href: "/dashboard/plans", label: t("plans"), icon: Package },
     { href: "/dashboard/subscriptions", label: t("subscriptions"), icon: CreditCard },
+    { href: "/dashboard/billing/quotations", label: locale === "ar" ? "عروض أسعار الشركات" : "B2B Quotations", icon: FileText },
+    { href: "/dashboard/billing/invoices", label: locale === "ar" ? "فواتير الاشتراكات" : "Subscription Invoices", icon: Receipt },
+    { href: "/dashboard/tickets", label: locale === "ar" ? "مركز الدعم الفني" : "Support Center", icon: LifeBuoy },
+    { href: "/dashboard/broadcasts", label: locale === "ar" ? "التعميمات والإعلانات" : "System Broadcasts", icon: Megaphone },
     { href: "/dashboard/users", label: t("adminUsers"), icon: Users },
     { href: "/dashboard/approvals", label: locale === "ar" ? "الموافقات" : "Approvals", icon: ClipboardList },
     { href: "/dashboard/audit-logs", label: t("auditLogs"), icon: ClipboardList },

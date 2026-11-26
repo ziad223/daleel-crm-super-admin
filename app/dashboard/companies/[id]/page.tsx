@@ -23,6 +23,8 @@ import {
   TrendingUp,
   AlertTriangle,
   Save,
+  LifeBuoy,
+  Receipt,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -587,6 +589,42 @@ export default function CompanyDetailPage() {
             ) : undefined
           }
         />
+      </div>
+
+      {/* Quick Support & B2B Commercial Triage Strip */}
+      <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 text-start">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-[var(--primary)] flex items-center justify-center shrink-0">
+            <LifeBuoy className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-sm font-bold text-slate-900">
+              {t("الدعم الفني والفوترة التجارية للشركة", "Support Triage & B2B Commercial Billing")}
+            </div>
+            <div className="text-xs text-slate-500">
+              {t(
+                "استعراض تذاكر الدعم الفني الخاصة بهذه الشركة أو إدارة فواتير وعروض أسعار اشتراكها.",
+                "View support tickets opened by this company or manage its B2B quotations and subscription invoices.",
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            href={`/dashboard/tickets?tenant_id=${encodeURIComponent(company.id)}`}
+            className="btn-outline btn-sm inline-flex items-center gap-1.5"
+          >
+            <LifeBuoy className="w-3.5 h-3.5" />
+            <span>{t("تذاكر دعم الشركة", "Support Tickets")}</span>
+          </Link>
+          <Link
+            href="/dashboard/billing/invoices"
+            className="btn-outline btn-sm inline-flex items-center gap-1.5"
+          >
+            <Receipt className="w-3.5 h-3.5" />
+            <span>{t("فواتير الاشتراك", "Subscription Invoices")}</span>
+          </Link>
+        </div>
       </div>
 
       {/* Navigation Tabs */}
