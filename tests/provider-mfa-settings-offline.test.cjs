@@ -12,12 +12,33 @@ const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.Scri
 
 function harness({ status = 200, data = { state: "NOT_ENROLLED" }, csrfStatus = 204, cookie = "XSRF-TOKEN=token%3D", reject = false } = {}) {
   const calls = []; const exports = {}; const document = { cookie: "" };
-  vm.runInNewContext(compiled.outputText, { exports, document, fetch: async (url, options) => {
+  const sandboxFetch = async (url, options) => {
     calls.push({ url, options });
     if (reject) throw new Error("offline transport");
     if (url === "/api/sanctum/csrf-cookie") { document.cookie = cookie; return { ok: csrfStatus >= 200 && csrfStatus < 300, status: csrfStatus }; }
     return { ok: status >= 200 && status < 300, status, json: async () => ({ data }) };
-  } }, { filename: "provider-mfa-settings.js" });
+  };
+  const sandboxRequire = (specifier) => {
+    if (specifier === "@/lib/provider-api") {
+      return {
+        providerGet: async (url) => {
+          const res = await sandboxFetch(url, { method: "GET" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        },
+        providerSend: async (url, method, body) => {
+          const res = await sandboxFetch(url, {
+            method,
+            body: body !== undefined ? JSON.stringify(body) : undefined,
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        },
+      };
+    }
+    throw new Error(`Unexpected module import in offline harness: ${specifier}`);
+  };
+  vm.runInNewContext(compiled.outputText, { exports, document, require: sandboxRequire, fetch: sandboxFetch }, { filename: "provider-mfa-settings.js" });
   return { api: exports, calls };
 }
 

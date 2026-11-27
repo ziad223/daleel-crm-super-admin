@@ -48,13 +48,13 @@ export default function Sidebar({ mobileOpen, desktopCollapsed, onClose }: Sideb
       {mobileOpen && (
         <div 
           onClick={onClose}
-          className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs lg:hidden cursor-pointer"
+          className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs lg:hidden cursor-pointer print:hidden"
         />
       )}
 
       <aside 
         className={cn(
-          "fixed top-0 z-50 h-screen w-[260px] bg-[var(--sidebar)] text-white flex flex-col transition-transform duration-300 ease-in-out lg:z-40",
+          "fixed top-0 z-50 h-screen w-[260px] bg-[var(--sidebar)] text-white flex flex-col transition-transform duration-300 ease-in-out lg:z-40 print:hidden",
           locale === "ar"
             ? cn(
                 "right-0",

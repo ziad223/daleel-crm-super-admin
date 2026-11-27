@@ -212,7 +212,30 @@ export default function ProviderQuotationDetailPage() {
       </div>
 
       {/* Executive Printable Document */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-12 shadow-sm max-w-4xl mx-auto space-y-8 print:shadow-none print:border-0 print:p-0 text-start">
+      <style>{`
+        @media print {
+          @page { size: A4 portrait; margin: 14mm; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          body * { visibility: hidden; }
+          #printable-document, #printable-document * { visibility: visible; }
+          #printable-document {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            max-width: none;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            box-shadow: none;
+            border-radius: 0;
+            background: #ffffff;
+          }
+        }
+      `}</style>
+      <div
+        id="printable-document"
+        className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-12 shadow-sm max-w-4xl mx-auto space-y-8 print:shadow-none print:border-0 print:p-0 text-start"
+      >
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b-2 border-slate-900">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 text-emerald-600 font-bold text-sm tracking-wider uppercase">

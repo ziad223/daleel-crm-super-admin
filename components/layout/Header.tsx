@@ -266,7 +266,7 @@ export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }
   const title = titles[pathname] || t("dashboard");
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-xl border-b border-slate-100 flex items-center justify-between px-4 sm:px-6 select-none">
+    <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-xl border-b border-slate-100 flex items-center justify-between px-4 sm:px-6 select-none print:hidden">
       <div className="flex items-center gap-3 flex-1">
         {/* Toggle Sidebar Button - Visible on both desktop & mobile */}
         <button 
