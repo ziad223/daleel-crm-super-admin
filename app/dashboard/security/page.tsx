@@ -456,25 +456,19 @@ export default function SecurityPage() {
               </div>
             </section>
 
-            {/* Default Tenant MFA Policy Card (Guarded pending Wave 11D-C Tenant 2FA) */}
+            {/* Default Tenant MFA Policy Card */}
             <section className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4 text-start">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-bold text-slate-900">
-                      {ar
-                        ? "2. السياسة الافتراضية للشركات (Default Company MFA Policy)"
-                        : "2. Default Company Workspace MFA Policy"}
-                    </h2>
-                    <StatusBadge
-                      variant="warning"
-                      label={ar ? "قيد الإطلاق — Wave 11D-C" : "Pending Tenant 2FA (Wave 11D-C)"}
-                    />
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <h2 className="text-base font-bold text-slate-900">
                     {ar
-                      ? "بوابة التحقق الثنائي لموظفي الشركات قيد الإعداد للمرحلة القادمة (Wave 11D-C). تم تقييد خيار «إلزامية» مؤقتاً حتى تكتمل واجهات تفعيل 2FA في لوحة الشركات."
-                      : "Company staff 2FA enrollment and login enforcement ship in Wave 11D-C. Mandatory enforcement ('Required') is guarded until company workspace 2FA screens are live."}
+                      ? "2. السياسة الافتراضية للشركات (Default Company MFA Policy)"
+                      : "2. Default Company Workspace MFA Policy"}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {ar
+                      ? "تُطبّق فعلياً على تسجيل دخول موظفي الشركات وإعدادات المصادقة الثنائية لجميع الشركات التي لا تملك سياسة مخصصة."
+                      : "Actively enforced during company staff sign-in and workspace 2FA settings for every company inheriting platform policy."}
                   </p>
                 </div>
                 <StatusBadge
@@ -487,7 +481,6 @@ export default function SecurityPage() {
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {POLICY_OPTIONS.map((opt) => {
                   const selected = tenantMode === opt.value;
-                  const optionBlocked = opt.value === "required";
                   return (
                     <label
                       key={`tenant-${opt.value}`}
@@ -495,7 +488,7 @@ export default function SecurityPage() {
                         selected
                           ? "border-[var(--primary)] bg-blue-50/40 ring-2 ring-[var(--primary)]/15"
                           : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50"
-                      } ${!canManagePolicy || optionBlocked ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
+                      } ${!canManagePolicy ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -505,7 +498,7 @@ export default function SecurityPage() {
                               name="default_tenant_mfa_policy"
                               value={opt.value}
                               checked={selected}
-                              disabled={!canManagePolicy || saving || optionBlocked}
+                              disabled={!canManagePolicy || saving}
                               onChange={() => setTenantMode(opt.value)}
                               className="h-4 w-4 accent-[var(--primary)]"
                             />
@@ -518,13 +511,7 @@ export default function SecurityPage() {
                           )}
                         </div>
                         <p className="text-xs leading-relaxed text-slate-600">
-                          {optionBlocked
-                            ? ar
-                              ? "يتاح فور إطلاق مصادقة موظفي الشركات (Wave 11D-C) لضمان عدم وجود سياسة إلزامية بلا إنفاذ فعلي."
-                              : "Unlocks once Company Staff 2FA ships in Wave 11D-C so 'Required' is never shown without live enforcement."
-                            : ar
-                              ? opt.descTenantAr
-                              : opt.descTenantEn}
+                          {ar ? opt.descTenantAr : opt.descTenantEn}
                         </p>
                       </div>
                     </label>
