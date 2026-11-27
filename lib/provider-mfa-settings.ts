@@ -15,14 +15,27 @@ export type ProviderMfaPolicySettings = {
 
 export type ProviderMfaAccountStatus = {
   state: ProviderMfaStatus;
+  enrolled_at: string | null;
+  recovery_codes_remaining: number;
   mfa_policy: MfaPolicyMode;
   step_up_requires_totp: boolean;
+  can_disable: boolean;
+  can_rotate: boolean;
 };
 
 export class ProviderMfaSettingsError extends Error {
-  constructor(public readonly code: "unauthorized" | "csrf" | "invalid" | "retry" | "unavailable") {
+  constructor(
+    public readonly code: "unauthorized" | "csrf" | "invalid" | "retry" | "unavailable",
+    public readonly safeCode?: string,
+  ) {
     super("Provider security settings could not be completed.");
   }
+}
+
+export function formatBase32Secret(secret: string): string {
+  const clean = secret.replace(/\s+/g, "").toUpperCase();
+  if (!clean) return "";
+  return clean.match(/.{1,4}/g)?.join(" ") ?? clean;
 }
 
 function token(): string | null {
@@ -35,12 +48,21 @@ function token(): string | null {
   }
 }
 
-function errorFor(status: number): ProviderMfaSettingsError {
-  if (status === 401 || status === 403) return new ProviderMfaSettingsError("unauthorized");
-  if (status === 419) return new ProviderMfaSettingsError("csrf");
-  if (status === 422) return new ProviderMfaSettingsError("invalid");
-  if (status === 429) return new ProviderMfaSettingsError("retry");
-  return new ProviderMfaSettingsError("unavailable");
+function errorFor(status: number, safeCode?: string): ProviderMfaSettingsError {
+  if (status === 401 || status === 403) return new ProviderMfaSettingsError("unauthorized", safeCode);
+  if (status === 419) return new ProviderMfaSettingsError("csrf", safeCode);
+  if (status === 422) return new ProviderMfaSettingsError("invalid", safeCode);
+  if (status === 429) return new ProviderMfaSettingsError("retry", safeCode);
+  return new ProviderMfaSettingsError("unavailable", safeCode);
+}
+
+async function extractSafeCode(response: Response): Promise<string | undefined> {
+  try {
+    const json = (await response.json()) as { error?: { code?: unknown } };
+    return typeof json?.error?.code === "string" ? json.error.code : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 async function request(
@@ -71,7 +93,10 @@ async function request(
   } catch {
     throw new ProviderMfaSettingsError("unavailable");
   }
-  if (!response.ok) throw errorFor(response.status);
+  if (!response.ok) {
+    const safeCode = await extractSafeCode(response);
+    throw errorFor(response.status, safeCode);
+  }
   try {
     const json: unknown = await response.json();
     if (
@@ -96,21 +121,37 @@ function normalizeMode(value: unknown, fallback: MfaPolicyMode): MfaPolicyMode {
     : fallback;
 }
 
+function isValidTotpOrRecovery(code: string): boolean {
+  const clean = code.trim();
+  return /^\d{6}$/.test(clean) || /^[A-Fa-f0-9]{32}$/.test(clean);
+}
+
 export async function getProviderMfaAccountStatus(): Promise<ProviderMfaAccountStatus> {
   const data = await request("", "GET");
   if (data.state !== "NOT_ENROLLED" && data.state !== "ENROLLED") {
     throw new ProviderMfaSettingsError("unavailable");
   }
+  const enrolled = data.state === "ENROLLED";
   const mfaPolicy = normalizeMode(data.mfa_policy, "required");
   const stepUpRequiresTotp =
     typeof data.step_up_requires_totp === "boolean"
       ? data.step_up_requires_totp
-      : mfaPolicy === "required" || (mfaPolicy === "optional" && data.state === "ENROLLED");
+      : mfaPolicy === "required" || (mfaPolicy === "optional" && enrolled);
 
   return {
     state: data.state,
+    enrolled_at: typeof data.enrolled_at === "string" ? data.enrolled_at : null,
+    recovery_codes_remaining:
+      typeof data.recovery_codes_remaining === "number" && Number.isFinite(data.recovery_codes_remaining)
+        ? Math.max(0, Math.trunc(data.recovery_codes_remaining))
+        : 0,
     mfa_policy: mfaPolicy,
     step_up_requires_totp: stepUpRequiresTotp,
+    can_disable:
+      typeof data.can_disable === "boolean"
+        ? data.can_disable
+        : enrolled && mfaPolicy !== "required",
+    can_rotate: typeof data.can_rotate === "boolean" ? data.can_rotate : enrolled,
   };
 }
 
@@ -145,6 +186,84 @@ export async function confirmProviderMfaEnrollment(code: string): Promise<string
     throw new ProviderMfaSettingsError("unavailable");
   }
   return data.recovery_codes as string[];
+}
+
+export async function disableProviderMfa(password: string, code: string): Promise<void> {
+  if (!password || !isValidTotpOrRecovery(code)) {
+    throw new ProviderMfaSettingsError("invalid");
+  }
+  const data = await request("/disable", "POST", { password, code: code.trim() });
+  if (data.state !== "NOT_ENROLLED") {
+    throw new ProviderMfaSettingsError("unavailable");
+  }
+}
+
+export async function startProviderMfaRotate(
+  password: string,
+  code: string,
+): Promise<{ secret: string; otpauthUri: string }> {
+  if (!password || !isValidTotpOrRecovery(code)) {
+    throw new ProviderMfaSettingsError("invalid");
+  }
+  const data = await request("/rotate/start", "POST", { password, code: code.trim() });
+  if (
+    typeof data.secret !== "string" ||
+    typeof data.otpauth_uri !== "string" ||
+    !data.otpauth_uri.startsWith("otpauth://totp/")
+  ) {
+    throw new ProviderMfaSettingsError("unavailable");
+  }
+  return { secret: data.secret, otpauthUri: data.otpauth_uri };
+}
+
+export async function confirmProviderMfaRotate(code: string): Promise<string[]> {
+  if (!/^\d{6}$/.test(code.trim())) {
+    throw new ProviderMfaSettingsError("invalid");
+  }
+  const data = await request("/rotate/confirm", "POST", { code: code.trim() });
+  if (
+    data.state !== "ENROLLED" ||
+    !Array.isArray(data.recovery_codes) ||
+    !data.recovery_codes.every((item) => typeof item === "string")
+  ) {
+    throw new ProviderMfaSettingsError("unavailable");
+  }
+  return data.recovery_codes as string[];
+}
+
+export async function regenerateProviderRecoveryCodes(
+  password: string,
+  code: string,
+): Promise<string[]> {
+  if (!password || !/^\d{6}$/.test(code.trim())) {
+    throw new ProviderMfaSettingsError("invalid");
+  }
+  const data = await request("/recovery-codes/regenerate", "POST", {
+    password,
+    code: code.trim(),
+  });
+  if (
+    !Array.isArray(data.recovery_codes) ||
+    !data.recovery_codes.every((item) => typeof item === "string")
+  ) {
+    throw new ProviderMfaSettingsError("unavailable");
+  }
+  return data.recovery_codes as string[];
+}
+
+export async function verifyProviderStepUp(password: string, code: string): Promise<void> {
+  await providerSend<{ data: { status: string } }>("/api/v1/super/auth/step-up", "POST", {
+    password,
+    code: code.trim(),
+  });
+}
+
+export async function resetTeamMemberMfa(providerUserId: string): Promise<void> {
+  await providerSend<{ data: { status: string } }>(
+    `/api/v1/super/team/${encodeURIComponent(providerUserId)}/mfa/reset`,
+    "POST",
+    {},
+  );
 }
 
 export async function getProviderMfaPolicy(): Promise<ProviderMfaPolicySettings> {

@@ -12,6 +12,7 @@ import {
   Save,
   RefreshCw,
   CheckCircle2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -20,6 +21,7 @@ import {
   getProviderMfaAccountStatus,
   getProviderMfaPolicy,
   updateProviderMfaPolicy,
+  verifyProviderStepUp,
   type MfaPolicyMode,
   type ProviderMfaAccountStatus,
   type ProviderMfaPolicySettings,
@@ -27,6 +29,7 @@ import {
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { FormField } from "@/components/ui/FormField";
 
 type PolicyOption = {
   value: MfaPolicyMode;
@@ -110,6 +113,11 @@ export default function SecurityPage() {
   const [providerMode, setProviderMode] = useState<MfaPolicyMode>("required");
   const [tenantMode, setTenantMode] = useState<MfaPolicyMode>("disabled");
 
+  const [stepUpOpen, setStepUpOpen] = useState(false);
+  const [stepUpPassword, setStepUpPassword] = useState("");
+  const [stepUpCode, setStepUpCode] = useState("");
+  const [stepUpError, setStepUpError] = useState("");
+
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -147,28 +155,50 @@ export default function SecurityPage() {
     (providerMode !== settings.stored_provider_mfa_policy ||
       tenantMode !== settings.default_tenant_mfa_policy);
 
-  async function handleSave(event: React.FormEvent) {
+  const isDowngradingPlatform =
+    settings !== null &&
+    ((settings.stored_provider_mfa_policy === "required" && providerMode !== "required") ||
+      (settings.stored_provider_mfa_policy === "optional" && providerMode === "disabled"));
+
+  function handleSave(event: React.FormEvent) {
+    event.preventDefault();
+    if (!canManagePolicy || saving || !hasChanges) return;
+    setStepUpPassword("");
+    setStepUpCode("");
+    setStepUpError("");
+    setStepUpOpen(true);
+  }
+
+  async function confirmStepUpAndSave(event: React.FormEvent) {
     event.preventDefault();
     if (!canManagePolicy || saving) return;
     setSaving(true);
+    setStepUpError("");
     try {
+      await verifyProviderStepUp(stepUpPassword, stepUpCode);
       const updated = await updateProviderMfaPolicy(providerMode, tenantMode);
       setSettings(updated);
       setProviderMode(updated.stored_provider_mfa_policy);
       setTenantMode(updated.default_tenant_mfa_policy);
       const refreshedAccount = await getProviderMfaAccountStatus().catch(() => null);
       if (refreshedAccount) setAccount(refreshedAccount);
+      setStepUpPassword("");
+      setStepUpCode("");
+      setStepUpOpen(false);
       toast.success(
         ar
-          ? "تم حفظ وتحديث سياسة المصادقة الثنائية وتسجيلها في سجل التدقيق."
-          : "MFA policy updated and recorded in the security audit log.",
+          ? "تم التحقق المعزز وحفظ سياسة المصادقة الثنائية وتسجيلها في سجل التدقيق."
+          : "Step-up verified; MFA policy updated and recorded in the security audit log.",
       );
     } catch (caught) {
       const apiErr = caught as Partial<ApiError>;
-      toast.error(
+      const msg =
         apiErr.message ||
-          (ar ? "تعذر حفظ سياسة المصادقة الثنائية." : "Failed to update MFA policy."),
-      );
+        (ar
+          ? "فشل التحقق المعزز أو حفظ سياسة المصادقة الثنائية."
+          : "Step-up verification or MFA policy update failed.");
+      setStepUpError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -349,7 +379,19 @@ export default function SecurityPage() {
             </div>
           )}
 
-          <form onSubmit={(e) => void handleSave(e)} className="space-y-6">
+          <form onSubmit={handleSave} className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/50 p-4 text-xs text-slate-700 text-start">
+              <p className="leading-relaxed">
+                {ar
+                  ? "تنبيه معماري: السياسة أدناه تتحكم في إلزامية المصادقة الثنائية على مستوى المنصة دون مسح مفاتيح المشرفين. لتعطيل مفتاحك الشخصي ومسحه نهائياً أو تدويره بمسح رمز QR جديد، استخدم صفحة إعداد تطبيق المصادقة."
+                  : "Architecture note: The policy below governs platform-wide enforcement without wiping individual keys. To disable & wipe your personal key or rotate to a new QR code, open My Authenticator Setup."}
+              </p>
+              <Link href="/dashboard/security/mfa" className="btn-outline btn-sm shrink-0">
+                <KeyRound className="h-3.5 w-3.5" />
+                <span>{ar ? "إدارة مفتاحي الشخصي" : "Manage My 2FA"}</span>
+              </Link>
+            </div>
+
             {/* Platform MFA Policy Card */}
             <section className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4 text-start">
@@ -414,19 +456,25 @@ export default function SecurityPage() {
               </div>
             </section>
 
-            {/* Default Tenant MFA Policy Card */}
+            {/* Default Tenant MFA Policy Card (Guarded pending Wave 11D-C Tenant 2FA) */}
             <section className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4 text-start">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-bold text-slate-900">
+                      {ar
+                        ? "2. السياسة الافتراضية للشركات (Default Company MFA Policy)"
+                        : "2. Default Company Workspace MFA Policy"}
+                    </h2>
+                    <StatusBadge
+                      variant="warning"
+                      label={ar ? "قيد الإطلاق — Wave 11D-C" : "Pending Tenant 2FA (Wave 11D-C)"}
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
                     {ar
-                      ? "2. السياسة الافتراضية للشركات (Default Company MFA Policy)"
-                      : "2. Default Company Workspace MFA Policy"}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {ar
-                      ? "تُحدد الإعداد الافتراضي لجميع مساحات عمل الشركات المشتركة التي ترث سياسة المنصة."
-                      : "Defines the baseline MFA policy inherited by tenant workspaces unless overridden per company."}
+                      ? "بوابة التحقق الثنائي لموظفي الشركات قيد الإعداد للمرحلة القادمة (Wave 11D-C). تم تقييد خيار «إلزامية» مؤقتاً حتى تكتمل واجهات تفعيل 2FA في لوحة الشركات."
+                      : "Company staff 2FA enrollment and login enforcement ship in Wave 11D-C. Mandatory enforcement ('Required') is guarded until company workspace 2FA screens are live."}
                   </p>
                 </div>
                 <StatusBadge
@@ -439,14 +487,15 @@ export default function SecurityPage() {
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {POLICY_OPTIONS.map((opt) => {
                   const selected = tenantMode === opt.value;
+                  const optionBlocked = opt.value === "required";
                   return (
                     <label
                       key={`tenant-${opt.value}`}
-                      className={`relative flex cursor-pointer flex-col justify-between rounded-2xl border p-4 text-start transition-all ${
+                      className={`relative flex flex-col justify-between rounded-2xl border p-4 text-start transition-all ${
                         selected
                           ? "border-[var(--primary)] bg-blue-50/40 ring-2 ring-[var(--primary)]/15"
                           : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50"
-                      } ${!canManagePolicy ? "cursor-not-allowed opacity-70" : ""}`}
+                      } ${!canManagePolicy || optionBlocked ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -456,7 +505,7 @@ export default function SecurityPage() {
                               name="default_tenant_mfa_policy"
                               value={opt.value}
                               checked={selected}
-                              disabled={!canManagePolicy || saving}
+                              disabled={!canManagePolicy || saving || optionBlocked}
                               onChange={() => setTenantMode(opt.value)}
                               className="h-4 w-4 accent-[var(--primary)]"
                             />
@@ -469,7 +518,13 @@ export default function SecurityPage() {
                           )}
                         </div>
                         <p className="text-xs leading-relaxed text-slate-600">
-                          {ar ? opt.descTenantAr : opt.descTenantEn}
+                          {optionBlocked
+                            ? ar
+                              ? "يتاح فور إطلاق مصادقة موظفي الشركات (Wave 11D-C) لضمان عدم وجود سياسة إلزامية بلا إنفاذ فعلي."
+                              : "Unlocks once Company Staff 2FA ships in Wave 11D-C so 'Required' is never shown without live enforcement."
+                            : ar
+                              ? opt.descTenantAr
+                              : opt.descTenantEn}
                         </p>
                       </div>
                     </label>
@@ -525,6 +580,103 @@ export default function SecurityPage() {
               </div>
             </div>
           </form>
+
+          {stepUpOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 text-start"
+              dir={ar ? "rtl" : "ltr"}
+            >
+              <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
+                <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4">
+                  <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <Shield className="h-4 w-4 text-[var(--primary)]" />
+                    <span>{ar ? "تحقق أمني معزز قبل حفظ السياسة" : "Step-Up Verification Required"}</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setStepUpOpen(false)}
+                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={(e) => void confirmStepUpAndSave(e)} className="p-5 space-y-4">
+                  {isDowngradingPlatform && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900 leading-relaxed">
+                      {ar
+                        ? "تنبيه أمني: أنت على وشك تخفيض مستوى إلزامية المصادقة الثنائية لإدارة المنصة. سيتم توثيق هذا التغيير في سجل التدقيق."
+                        : "Security Warning: You are downgrading platform-wide Super Admin MFA enforcement. This change is permanently audited."}
+                    </div>
+                  )}
+
+                  {stepUpError && (
+                    <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
+                      {stepUpError}
+                    </div>
+                  )}
+
+                  <FormField label={ar ? "كلمة المرور الحالية" : "Current Password"} htmlFor="policy-stepup-pass" required>
+                    <input
+                      id="policy-stepup-pass"
+                      type="password"
+                      dir="ltr"
+                      autoComplete="current-password"
+                      required
+                      className="input"
+                      value={stepUpPassword}
+                      onChange={(e) => setStepUpPassword(e.target.value)}
+                    />
+                  </FormField>
+
+                  {account?.step_up_requires_totp && (
+                    <FormField
+                      label={ar ? "رمز تطبيق المصادقة (6 أرقام)" : "6-Digit Authenticator Code"}
+                      htmlFor="policy-stepup-code"
+                      required
+                    >
+                      <input
+                        id="policy-stepup-code"
+                        dir="ltr"
+                        className="input font-mono tracking-widest"
+                        inputMode="numeric"
+                        pattern="[0-9]{6}"
+                        autoComplete="one-time-code"
+                        placeholder="000000"
+                        required
+                        value={stepUpCode}
+                        onChange={(e) => setStepUpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      />
+                    </FormField>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => setStepUpOpen(false)}
+                      className="btn-outline"
+                    >
+                      {ar ? "إلغاء" : "Cancel"}
+                    </button>
+                    <button type="submit" disabled={saving} className="btn-primary">
+                      <Save className="h-4 w-4" />
+                      <span>
+                        {saving
+                          ? ar
+                            ? "جارٍ التحقق والحفظ..."
+                            : "Verifying & Saving..."
+                          : ar
+                            ? "تأكيد وحفظ السياسة"
+                            : "Verify & Save Policy"}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

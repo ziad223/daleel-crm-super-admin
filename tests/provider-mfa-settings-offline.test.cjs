@@ -75,3 +75,54 @@ test("source does not add persistence, telemetry, or secret-bearing URLs", () =>
   assert.equal(/localStorage|sessionStorage|console\.|analytics|otpauth_uri.*URLSearchParams/i.test(source), false);
   assert.match(source, /cache:\s*"no-store"/); assert.match(source, /credentials:\s*"same-origin"/);
 });
+test("enriched account status hydrates enrolled_at, remaining codes, and lifecycle flags", async () => {
+  const { api } = harness({
+    data: {
+      state: "ENROLLED",
+      enrolled_at: "2026-11-27T12:00:00Z",
+      recovery_codes_remaining: 7,
+      mfa_policy: "optional",
+      step_up_requires_totp: true,
+      can_disable: true,
+      can_rotate: true,
+    },
+  });
+  const status = await api.getProviderMfaAccountStatus();
+  assert.equal(status.state, "ENROLLED");
+  assert.equal(status.enrolled_at, "2026-11-27T12:00:00Z");
+  assert.equal(status.recovery_codes_remaining, 7);
+  assert.equal(status.can_disable, true);
+  assert.equal(status.can_rotate, true);
+});
+test("disable obtains CSRF and sends password + code in JSON body only", async () => {
+  const { api, calls } = harness({ data: { state: "NOT_ENROLLED" } });
+  await api.disableProviderMfa("Disable-Pass-123", "123456");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, "/api/v1/super/auth/mfa/settings/disable");
+  assert.deepEqual(JSON.parse(calls[1].options.body), { password: "Disable-Pass-123", code: "123456" });
+  assert.equal(calls[1].url.includes("Disable-Pass-123"), false);
+});
+test("rotate start and confirm enforce CSRF, otpauth prefix, and fresh recovery codes", async () => {
+  const startHarness = harness({ data: { secret: "NEWSECRETKEY", otpauth_uri: "otpauth://totp/Nadheed:a@b.c?secret=NEWSECRETKEY" } });
+  const setup = await startHarness.api.startProviderMfaRotate("Rotate-Pass", "654321");
+  assert.equal(setup.secret, "NEWSECRETKEY");
+  assert.equal(startHarness.calls[1].url, "/api/v1/super/auth/mfa/settings/rotate/start");
+
+  const confirmHarness = harness({ data: { state: "ENROLLED", recovery_codes: ["CODE1", "CODE2"] } });
+  const codes = await confirmHarness.api.confirmProviderMfaRotate("112233");
+  assert.deepEqual(codes, ["CODE1", "CODE2"]);
+  assert.equal(confirmHarness.calls[1].url, "/api/v1/super/auth/mfa/settings/rotate/confirm");
+});
+test("regenerate recovery codes enforces 6-digit TOTP and hits dedicated endpoint", async () => {
+  const { api, calls } = harness({ data: { recovery_codes: ["R1", "R2"] } });
+  await assert.rejects(api.regenerateProviderRecoveryCodes("Pass", "AABBCCDDEEFF00112233445566778899"), (e) => e.code === "invalid");
+  const codes = await api.regenerateProviderRecoveryCodes("Pass", "123456");
+  assert.deepEqual(codes, ["R1", "R2"]);
+  assert.equal(calls[1].url, "/api/v1/super/auth/mfa/settings/recovery-codes/regenerate");
+});
+test("resetTeamMemberMfa calls team MFA reset route and formatBase32Secret groups cleanly", async () => {
+  const { api, calls } = harness({ data: { status: "MFA_RESET" } });
+  await api.resetTeamMemberMfa("11111111-1111-4111-8111-111111111111");
+  assert.equal(calls[0].url, "/api/v1/super/team/11111111-1111-4111-8111-111111111111/mfa/reset");
+  assert.equal(api.formatBase32Secret("abcdefgh1234"), "ABCD EFGH 1234");
+});
