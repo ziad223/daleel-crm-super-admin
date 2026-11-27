@@ -20,11 +20,20 @@ import {
   CheckCircle2,
   Megaphone,
   Inbox,
+  BadgeCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/utils";
+
+type BrandIdentity = {
+  brand_name_ar: string;
+  brand_name_en: string;
+  brand_tagline_ar: string;
+  brand_tagline_en: string;
+};
 
 type AnnouncementBar = {
   enabled: boolean;
@@ -108,6 +117,7 @@ type CtaSection = {
 };
 
 type CmsPayload = {
+  brand: BrandIdentity;
   announcement_bar: AnnouncementBar;
   hero: HeroSection;
   features: FeatureItem[];
@@ -126,7 +136,14 @@ type CmsResponse = {
   };
 };
 
-type TabKey = "hero" | "features" | "pricing" | "faq" | "contact" | "seo";
+type TabKey = "brand" | "hero" | "features" | "pricing" | "faq" | "contact" | "seo";
+
+const DEFAULT_BRAND: BrandIdentity = {
+  brand_name_ar: "نضيد CRM",
+  brand_name_en: "Nadheed CRM",
+  brand_tagline_ar: "نظام إدارة علاقات العملاء",
+  brand_tagline_en: "Enterprise CRM Platform",
+};
 
 const ICON_OPTIONS = [
   "TrendingUp",
@@ -144,6 +161,7 @@ const ICON_OPTIONS = [
 ];
 
 const EMPTY_CMS: CmsPayload = {
+  brand: { ...DEFAULT_BRAND },
   announcement_bar: {
     enabled: true,
     text_ar: "",
@@ -224,6 +242,7 @@ export default function MarketingCmsPage() {
       setCms({
         ...EMPTY_CMS,
         ...res.data.cms,
+        brand: { ...DEFAULT_BRAND, ...(res.data.cms?.brand ?? {}) },
         announcement_bar: { ...EMPTY_CMS.announcement_bar, ...(res.data.cms?.announcement_bar ?? {}) },
         hero: { ...EMPTY_CMS.hero, ...(res.data.cms?.hero ?? {}) },
         features: Array.isArray(res.data.cms?.features) ? res.data.cms.features : [],
@@ -352,6 +371,7 @@ export default function MarketingCmsPage() {
   };
 
   const tabs: { key: TabKey; labelAr: string; labelEn: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { key: "brand", labelAr: "هوية المنصة", labelEn: "Platform Brand", icon: BadgeCheck },
     { key: "hero", labelAr: "الواجهة وشريط الإعلان", labelEn: "Hero & Announcement", icon: Sparkles },
     { key: "features", labelAr: "المميزات", labelEn: "Features", icon: Layers },
     { key: "pricing", labelAr: "عرض الباقات", labelEn: "Pricing Display", icon: Tag },
@@ -360,66 +380,56 @@ export default function MarketingCmsPage() {
     { key: "seo", labelAr: "الـ SEO ودعوة الإجراء", labelEn: "SEO & CTA", icon: Search },
   ];
 
-  const inputClass =
-    "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
-  const labelClass = "block text-xs font-semibold text-slate-700 mb-1.5";
+  const inputClass = "input";
+  const labelClass = "label";
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
-            <Globe className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              {isAr ? "استوديو محتوى الموقع التسويقي (CMS)" : "Marketing Website CMS Studio"}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {isAr
-                ? "تحكم بمحتوى الموقع التسويقي العام بالعربية والإنجليزية مع مزامنة فورية للباقات والأسعار وتحديث ذاكرة Redis تلقائياً."
-                : "Manage bilingual copy across the public marketing site with instant Redis cache refresh and live plan catalog sync."}
-            </p>
+    <section className="space-y-6">
+      <PageHeader
+        icon={<Globe className="h-5 w-5" />}
+        title={isAr ? "استوديو محتوى الموقع التسويقي (CMS)" : "Marketing Website CMS Studio"}
+        subtitle={
+          <>
+            {isAr
+              ? "تحكم بهوية المنصة ومحتوى الموقع التسويقي بالعربية والإنجليزية مع مزامنة فورية للباقات وتحديث ذاكرة Redis تلقائياً."
+              : "Manage platform brand identity and bilingual copy across the public marketing site with instant Redis cache refresh."}
             {updatedAt && (
-              <p className="text-[11px] text-slate-400 mt-1">
+              <span className="block text-xs text-slate-400 mt-1">
                 {isAr ? "آخر تحديث:" : "Last updated:"} {new Date(updatedAt).toLocaleString(isAr ? "ar-EG" : "en-US")}
-              </p>
+              </span>
             )}
-          </div>
-        </div>
+          </>
+        }
+        actions={
+          <>
+            <Link href="/dashboard/marketing/inquiries" className="btn-outline">
+              <Inbox className="h-4 w-4 text-[var(--primary)]" />
+              <span>{isAr ? "طلبات التواصل" : "Inquiries Inbox"}</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => void loadCms()}
+              disabled={loading}
+              className="btn-outline"
+            >
+              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+              <span>{isAr ? "تحديث" : "Reload"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSave()}
+              disabled={saving || loading}
+              className="btn-primary"
+            >
+              <Save className="h-4 w-4" />
+              <span>{saving ? (isAr ? "جاري الحفظ..." : "Saving...") : isAr ? "حفظ ونشر" : "Save & Publish"}</span>
+            </button>
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/dashboard/marketing/inquiries"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-          >
-            <Inbox className="h-4 w-4 text-blue-600" />
-            {isAr ? "طلبات التواصل" : "Inquiries Inbox"}
-          </Link>
-          <button
-            type="button"
-            onClick={() => void loadCms()}
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-            {isAr ? "تحديث" : "Reload"}
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSave()}
-            disabled={saving || loading}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60 cursor-pointer transition-colors"
-          >
-            <Save className="h-4 w-4" />
-            {saving ? (isAr ? "جاري الحفظ..." : "Saving...") : isAr ? "حفظ ونشر" : "Save & Publish"}
-          </button>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      {/* Segmented Tabs */}
+      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-2xs">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.key;
@@ -429,10 +439,10 @@ export default function MarketingCmsPage() {
               type="button"
               onClick={() => setActiveTab(tab.key)}
               className={cn(
-                "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer",
+                "inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer",
                 active
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50",
+                  ? "bg-[var(--primary)] text-white shadow-xs"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
               )}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -448,6 +458,94 @@ export default function MarketingCmsPage() {
         </div>
       ) : (
         <div className="space-y-6">
+          {/* TAB 0: PLATFORM BRAND IDENTITY */}
+          {activeTab === "brand" && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-6 shadow-2xs">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary-border)]">
+                    <BadgeCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      {isAr ? "هوية واسم المنصة (Platform Brand Identity)" : "Platform Brand Identity"}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {isAr
+                        ? "يظهر اسم المنصة والشعار الفرعي تلقائياً في ترويسة وتذييل وصفحات الموقع التسويقي العام فور الحفظ."
+                        : "Displayed dynamically across the public marketing website header, footer, metadata, and CTA sections immediately after saving."}
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs">
+                  <span className="font-bold text-slate-900 block">
+                    {isAr ? cms.brand.brand_name_ar || DEFAULT_BRAND.brand_name_ar : cms.brand.brand_name_en || DEFAULT_BRAND.brand_name_en}
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    {isAr ? cms.brand.brand_tagline_ar || DEFAULT_BRAND.brand_tagline_ar : cms.brand.brand_tagline_en || DEFAULT_BRAND.brand_tagline_en}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className={labelClass}>{isAr ? "اسم المنصة (عربي)" : "Platform Brand Name (AR)"}</label>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    placeholder={DEFAULT_BRAND.brand_name_ar}
+                    value={cms.brand.brand_name_ar}
+                    onChange={(e) =>
+                      setCms((p) => ({ ...p, brand: { ...p.brand, brand_name_ar: e.target.value } }))
+                    }
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>{isAr ? "اسم المنصة (إنجليزي)" : "Platform Brand Name (EN)"}</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    maxLength={80}
+                    placeholder={DEFAULT_BRAND.brand_name_en}
+                    value={cms.brand.brand_name_en}
+                    onChange={(e) =>
+                      setCms((p) => ({ ...p, brand: { ...p.brand, brand_name_en: e.target.value } }))
+                    }
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>{isAr ? "الشعار الفرعي (عربي)" : "Brand Tagline (AR)"}</label>
+                  <input
+                    type="text"
+                    maxLength={140}
+                    placeholder={DEFAULT_BRAND.brand_tagline_ar}
+                    value={cms.brand.brand_tagline_ar}
+                    onChange={(e) =>
+                      setCms((p) => ({ ...p, brand: { ...p.brand, brand_tagline_ar: e.target.value } }))
+                    }
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>{isAr ? "الشعار الفرعي (إنجليزي)" : "Brand Tagline (EN)"}</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    maxLength={140}
+                    placeholder={DEFAULT_BRAND.brand_tagline_en}
+                    value={cms.brand.brand_tagline_en}
+                    onChange={(e) =>
+                      setCms((p) => ({ ...p, brand: { ...p.brand, brand_tagline_en: e.target.value } }))
+                    }
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* TAB 1: HERO & ANNOUNCEMENT BAR */}
           {activeTab === "hero" && (
             <>
@@ -697,10 +795,10 @@ export default function MarketingCmsPage() {
                 <button
                   type="button"
                   onClick={addFeature}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                  className="btn-primary btn-sm"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  {isAr ? "إضافة ميزة" : "Add Feature"}
+                  <span>{isAr ? "إضافة ميزة" : "Add Feature"}</span>
                 </button>
               </div>
 
@@ -848,10 +946,10 @@ export default function MarketingCmsPage() {
                 </div>
                 <Link
                   href="/dashboard/plans"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 shrink-0"
+                  className="btn-primary btn-sm shrink-0"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
-                  {isAr ? "إدارة الباقات والأسعار" : "Manage Plans"}
+                  <span>{isAr ? "إدارة الباقات والأسعار" : "Manage Plans"}</span>
                 </Link>
               </div>
             </div>
@@ -872,10 +970,10 @@ export default function MarketingCmsPage() {
                 <button
                   type="button"
                   onClick={addFaq}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                  className="btn-primary btn-sm"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  {isAr ? "إضافة سؤال" : "Add Question"}
+                  <span>{isAr ? "إضافة سؤال" : "Add Question"}</span>
                 </button>
               </div>
 
@@ -1228,6 +1326,6 @@ export default function MarketingCmsPage() {
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }

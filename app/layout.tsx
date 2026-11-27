@@ -13,14 +13,14 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: "Daleel CRM | Super Admin",
-  description: "Super Admin Dashboard - Daleel Al Sharq CRM",
+  title: "Nadheed CRM | Super Admin",
+  description: "Platform Control Plane & Super Admin Console",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl" className={cairo.variable} suppressHydrationWarning>
-      <body className="min-h-screen bg-[#F1F5F9] antialiased">
+      <body className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] font-sans antialiased">
         <LanguageProvider>
           <DataProvider>
             {children}

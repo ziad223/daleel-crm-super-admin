@@ -28,11 +28,11 @@ export function FormField({
       <div className="flex items-center justify-between gap-2">
         <label
           htmlFor={htmlFor}
-          className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+          className="block text-xs font-semibold text-slate-700"
         >
           <span>{label}</span>
           {required && (
-            <span aria-hidden="true" className="ms-1 text-red-500">
+            <span aria-hidden="true" className="ms-1 text-rose-600">
               *
             </span>
           )}
@@ -41,11 +41,11 @@ export function FormField({
       </div>
       {children}
       {error ? (
-        <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+        <p role="alert" className="text-xs font-medium text-rose-600">
           {error}
         </p>
       ) : helperText ? (
-        <p className="text-xs text-slate-500 dark:text-slate-400">{helperText}</p>
+        <p className="text-xs text-slate-500">{helperText}</p>
       ) : null}
     </div>
   );

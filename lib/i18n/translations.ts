@@ -109,7 +109,7 @@ export const translations = {
     arabic: "العربية",
     english: "English",
     superAdmin: "سوبر أدمن",
-    platformName: "دليل الشرق CRM",
+    platformName: "نضيد CRM",
   },
   en: {
     // Common

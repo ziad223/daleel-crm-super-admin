@@ -22,7 +22,7 @@ export default function CoreDashboardShell({ children }: { children: React.React
   };
 
   return (
-    <div className="min-h-screen bg-[#F1F5F9] overflow-x-hidden print:bg-white print:overflow-visible">
+    <div className="min-h-screen bg-[var(--bg-canvas)] overflow-x-hidden print:bg-white print:overflow-visible">
       <Sidebar 
         mobileOpen={mobileOpen} 
         desktopCollapsed={desktopCollapsed} 
@@ -37,7 +37,7 @@ export default function CoreDashboardShell({ children }: { children: React.React
         className="max-lg:!p-0 print:!p-0 min-h-screen flex flex-col transition-all duration-300 ease-in-out"
       >
         <Header onOpenSidebar={handleToggleSidebar} />
-        <main className="p-4 sm:p-5 md:p-6 print:p-0 flex-1 w-full max-w-full overflow-hidden print:overflow-visible">
+        <main className="p-4 sm:p-6 lg:p-7 print:p-0 flex-1 w-full max-w-full overflow-hidden print:overflow-visible">
           {children}
         </main>
       </div>

@@ -39,7 +39,7 @@ export default function InvoicesPage() {
   const startEmailFlow = (inv: Invoice) => {
     setEmailingInvoice(inv);
     setTargetEmail(isAr ? "finance@company.com" : "billing@clientcompany.com");
-    setEmailSubject(isAr ? `فاتورة رقم ${inv.id} - دليل الشرق CRM` : `Invoice ${inv.id} - Daleel CRM`);
+    setEmailSubject(isAr ? `فاتورة رقم ${inv.id} - نضيد CRM` : `Invoice ${inv.id} - Nadheed CRM`);
     setEmailBody(
       isAr 
         ? `عزيزنا العميل في ${inv.company}،\n\nتجدون مرفقاً طيه فاتورة سداد اشتراك باقة ${inv.plan} لعام 2026 بقيمة إجمالية ${inv.total} ر.س.\n\nشكراً لتعاملكم معنا.` 
@@ -190,7 +190,7 @@ export default function InvoicesPage() {
               {/* Logo / Header */}
               <div className="flex justify-between items-start border-b border-slate-100 pb-4">
                 <div>
-                  <h4 className="font-bold text-base text-slate-800">{isAr ? "دليل الشرق لتقنية المعلومات" : "Daleel Al Sharq IT Solutions"}</h4>
+                  <h4 className="font-bold text-base text-slate-800">{isAr ? "نضيد CRM للحلول السحابية" : "Nadheed CRM Cloud Solutions"}</h4>
                   <p className="text-[10px] text-slate-400 mt-0.5">{isAr ? "الرقم الضريبي: ٣٠٢١٥٤٩٨٧٤٠٠٠٠٣" : "VAT ID: 302154987400003"}</p>
                   <p className="text-[10px] text-slate-400">{isAr ? "الرياض، المملكة العربية السعودية" : "Riyadh, Saudi Arabia"}</p>
                 </div>

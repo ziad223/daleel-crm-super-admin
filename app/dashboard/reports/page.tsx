@@ -262,7 +262,7 @@ export default function SuperAdminReportsPage() {
         <div className="p-5 flex items-start justify-between gap-4">
           <div className="text-start">
             <h1 className="text-xl font-bold text-slate-900">
-              {t("منصة دليل CRM — التقرير التنفيذي للإدارة العليا", "Daleel CRM — Super Admin SaaS Executive Report")}
+              {t("نضيد CRM — التقرير التنفيذي للإدارة العليا", "Nadheed CRM — Super Admin SaaS Executive Report")}
             </h1>
             <p className="text-xs text-slate-600 mt-1">
               {t(
@@ -294,86 +294,85 @@ export default function SuperAdminReportsPage() {
       </div>
 
       {/* Screen Header */}
-      <div className="no-print bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<BarChart3 className="h-5 w-5" />}
-          title={t("التقارير التنفيذية للمنصة (SaaS Reports)", "SaaS Executive Reports")}
-          badge={
-            <StatusBadge
-              variant="success"
-              dot
-              label={t("Zero-PII · استثناء حسابات Demo", "Zero-PII · Demo Excluded")}
-            />
-          }
-          subtitle={t(
-            "تحليل MRR/ARR، الفوترة والتحصيل الشهري، توزيع الباقات، رادار تجديد الاشتراكات، ومؤشرات جودة الدعم الفني SLA.",
-            "Paid MRR/ARR, monthly subscription billing & collections, plan mix, renewal radar, and support desk SLA metrics.",
-          )}
-          actions={
-            <div className="flex flex-wrap items-center gap-2.5">
+      <PageHeader
+        className="no-print"
+        icon={<BarChart3 className="h-5 w-5" />}
+        title={t("التقارير التنفيذية للمنصة (SaaS Reports)", "SaaS Executive Reports")}
+        badge={
+          <StatusBadge
+            variant="success"
+            dot
+            label={t("Zero-PII · استثناء حسابات Demo", "Zero-PII · Demo Excluded")}
+          />
+        }
+        subtitle={t(
+          "تحليل MRR/ARR، الفوترة والتحصيل الشهري، توزيع الباقات، رادار تجديد الاشتراكات، ومؤشرات جودة الدعم الفني SLA.",
+          "Paid MRR/ARR, monthly subscription billing & collections, plan mix, renewal radar, and support desk SLA metrics.",
+        )}
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void load({ refresh: true })}
+              className="btn-outline"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{t("تحديث", "Refresh")}</span>
+            </button>
+
+            <div ref={exportMenuRef} className="relative">
               <button
                 type="button"
-                disabled={loading}
-                onClick={() => void load({ refresh: true })}
+                disabled={!data || exporting !== null}
+                onClick={() => setExportMenuOpen((v) => !v)}
                 className="btn-outline"
               >
-                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-                <span>{t("تحديث", "Refresh")}</span>
+                <Download className="h-4 w-4" />
+                <span>
+                  {exporting
+                    ? t("جارٍ التصدير…", "Exporting…")
+                    : t("تصدير CSV", "Export CSV")}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
               </button>
 
-              <div ref={exportMenuRef} className="relative">
-                <button
-                  type="button"
-                  disabled={!data || exporting !== null}
-                  onClick={() => setExportMenuOpen((v) => !v)}
-                  className="btn-outline"
+              {exportMenuOpen && (
+                <div
+                  className={`absolute top-full mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-40 ${
+                    ar ? "left-0" : "right-0"
+                  }`}
                 >
-                  <Download className="h-4 w-4" />
-                  <span>
-                    {exporting
-                      ? t("جارٍ التصدير…", "Exporting…")
-                      : t("تصدير CSV", "Export CSV")}
-                  </span>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                </button>
-
-                {exportMenuOpen && (
-                  <div
-                    className={`absolute top-full mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-40 ${
-                      ar ? "left-0" : "right-0"
-                    }`}
-                  >
-                    {exportOptions.map((opt) => (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => void handleExport(opt.key)}
-                        className="w-full px-4 py-2.5 text-start text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[var(--primary)] flex items-center justify-between transition-colors cursor-pointer"
-                      >
-                        <span>{ar ? opt.ar : opt.en}</span>
-                        <Download className="w-3.5 h-3.5 opacity-60" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <button
-                type="button"
-                disabled={!data}
-                onClick={() => window.print()}
-                className="btn-primary"
-              >
-                <Printer className="h-4 w-4" />
-                <span>{t("طباعة / حفظ PDF", "Print / Save PDF")}</span>
-              </button>
+                  {exportOptions.map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => void handleExport(opt.key)}
+                      className="w-full px-4 py-2.5 text-start text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[var(--primary)] flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <span>{ar ? opt.ar : opt.en}</span>
+                      <Download className="w-3.5 h-3.5 opacity-60" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          }
-        />
-      </div>
+
+            <button
+              type="button"
+              disabled={!data}
+              onClick={() => window.print()}
+              className="btn-primary"
+            >
+              <Printer className="h-4 w-4" />
+              <span>{t("طباعة / حفظ PDF", "Print / Save PDF")}</span>
+            </button>
+          </div>
+        }
+      />
 
       {/* Controls Bar */}
-      <div className="no-print bg-white rounded-2xl border border-slate-100 p-4 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div className="no-print bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
@@ -429,7 +428,7 @@ export default function SuperAdminReportsPage() {
             type="button"
             disabled={loading}
             onClick={() => void load()}
-            className="btn-outline btn-sm"
+            className="btn-primary btn-sm"
           >
             {t("تطبيق", "Apply")}
           </button>

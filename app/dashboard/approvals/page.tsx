@@ -45,28 +45,26 @@ export default function ApprovalsPage() {
 
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<ClipboardList className="h-5 w-5" />}
-          title={ar ? "موافقات الحوكمة والعمليات" : "Governance Approvals"}
-          subtitle={
-            ar
-              ? "مراجعة طلبات التأسيس، الاسترداد، ودورة الحياة الخاضعة للرقابة الثنائية."
-              : "Inspect dual-control provisioning, recovery, and lifecycle approval requests."
-          }
-          actions={
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => void load()}
-              className="btn-outline"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              <span>{ar ? "تحديث" : "Refresh"}</span>
-            </button>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<ClipboardList className="h-5 w-5" />}
+        title={ar ? "موافقات الحوكمة والعمليات" : "Governance Approvals"}
+        subtitle={
+          ar
+            ? "مراجعة طلبات التأسيس، الاسترداد، ودورة الحياة الخاضعة للرقابة الثنائية."
+            : "Inspect dual-control provisioning, recovery, and lifecycle approval requests."
+        }
+        actions={
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void load()}
+            className="btn-outline"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            <span>{ar ? "تحديث" : "Refresh"}</span>
+          </button>
+        }
+      />
 
       {error && (
         <div

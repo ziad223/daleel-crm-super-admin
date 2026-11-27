@@ -99,17 +99,17 @@ export default function LoginPage() {
   return (
     <main
       dir={ar ? "rtl" : "ltr"}
-      className="min-h-screen flex items-center justify-center bg-[#F1F5F9] p-4"
+      className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] p-4"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-xl space-y-6 text-start">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200/90 bg-white p-8 shadow-xl space-y-6 text-start">
         <div className="space-y-2">
-          <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[var(--primary)]">
+          <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary-soft)] border border-[var(--primary-border)] text-[var(--primary)]">
             <Shield className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold text-slate-900">
             {ar ? "دخول إدارة المنصة" : "Platform Administration"}
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             {state === "MFA_ENROLLMENT_REQUIRED"
               ? ar
                 ? "فعّل تطبيق المصادقة الثنائية لإكمال الدخول الأول."
@@ -167,17 +167,16 @@ export default function LoginPage() {
                   htmlFor="super-login-email"
                   required
                 >
-                  <div className="relative">
-                    <Mail className="pointer-events-none absolute top-1/2 -translate-y-1/2 end-3.5 h-4 w-4 text-slate-400" />
+                  <div dir="ltr" className="relative">
+                    <Mail className="pointer-events-none absolute top-1/2 -translate-y-1/2 left-3.5 h-4 w-4 text-slate-400" />
                     <input
                       id="super-login-email"
-                      className="input pe-10"
+                      className="input pl-10 pr-3.5"
                       type="email"
                       required
                       autoComplete="username"
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
-                      dir="ltr"
                     />
                   </div>
                 </FormField>
@@ -187,17 +186,16 @@ export default function LoginPage() {
                   htmlFor="super-login-password"
                   required
                 >
-                  <div className="relative">
-                    <Lock className="pointer-events-none absolute top-1/2 -translate-y-1/2 end-3.5 h-4 w-4 text-slate-400" />
+                  <div dir="ltr" className="relative">
+                    <Lock className="pointer-events-none absolute top-1/2 -translate-y-1/2 left-3.5 h-4 w-4 text-slate-400" />
                     <input
                       id="super-login-password"
-                      className="input pe-10"
+                      className="input pl-10 pr-3.5"
                       type="password"
                       required
                       autoComplete="current-password"
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
-                      dir="ltr"
                     />
                   </div>
                 </FormField>
@@ -249,18 +247,17 @@ export default function LoginPage() {
                 htmlFor="super-verify-code"
                 required
               >
-                <div className="relative">
-                  <KeyRound className="pointer-events-none absolute top-1/2 -translate-y-1/2 end-3.5 h-4 w-4 text-slate-400" />
+                <div dir="ltr" className="relative">
+                  <KeyRound className="pointer-events-none absolute top-1/2 -translate-y-1/2 left-3.5 h-4 w-4 text-slate-400" />
                   <input
                     id="super-verify-code"
-                    className="input font-mono tracking-widest pe-10"
+                    className="input font-mono tracking-widest pl-10 pr-3.5"
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     placeholder="000000"
                     required
                     value={code}
                     onChange={(event) => setCode(event.target.value)}
-                    dir="ltr"
                   />
                 </div>
               </FormField>

@@ -26,16 +26,16 @@ export function EmptyState({
 
   return (
     <div className="flex flex-col items-center justify-center p-10 sm:p-12 text-center">
-      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-100 bg-slate-50 text-slate-400 shadow-xs">
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200/90 bg-slate-50 text-slate-400">
         {icon ? (
           icon
         ) : isSearch ? (
-          <Search className="h-7 w-7 text-slate-400" strokeWidth={1.6} />
+          <Search className="h-6 w-6 text-slate-400" strokeWidth={1.75} />
         ) : (
-          <FolderOpen className="h-7 w-7 text-slate-400" strokeWidth={1.6} />
+          <FolderOpen className="h-6 w-6 text-slate-400" strokeWidth={1.75} />
         )}
       </div>
-      <h3 className="text-base font-bold text-slate-800">
+      <h3 className="text-base font-bold text-slate-900">
         {title ??
           (isSearch
             ? isAr
@@ -45,7 +45,7 @@ export function EmptyState({
               ? "لا توجد بيانات مسجلة بعد"
               : "No records available yet")}
       </h3>
-      <p className="mt-1.5 max-w-md text-sm text-slate-500">
+      <p className="mt-1.5 max-w-md text-sm text-slate-500 leading-relaxed">
         {description ??
           (isSearch
             ? isAr

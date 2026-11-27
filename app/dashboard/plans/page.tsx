@@ -162,27 +162,25 @@ export default function PlansPage() {
 
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<Layers className="h-5 w-5" />}
-          title={t("إدارة الباقات والتسعير الديناميكي", "Dynamic Plans, Quotas & Feature Matrix")}
-          subtitle={t(
-            "تحكم كامل في أسعار الباقات الشهرية والسنوية، السعة التشغيلية، والمزايا الافتراضية مع حماية أسعار المشتركين الحاليين (Grandfathering).",
-            "Configure monthly/annual pricing, operational quotas, and default feature flags with automatic price grandfathering for active subscribers.",
-          )}
-          actions={
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => void load()}
-              className="btn-outline"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-              <span>{t("تحديث", "Refresh")}</span>
-            </button>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<Layers className="h-5 w-5" />}
+        title={t("إدارة الباقات والتسعير الديناميكي", "Dynamic Plans, Quotas & Feature Matrix")}
+        subtitle={t(
+          "تحكم كامل في أسعار الباقات الشهرية والسنوية، السعة التشغيلية، والمزايا الافتراضية مع حماية أسعار المشتركين الحاليين (Grandfathering).",
+          "Configure monthly/annual pricing, operational quotas, and default feature flags with automatic price grandfathering for active subscribers.",
+        )}
+        actions={
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void load()}
+            className="btn-outline"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            <span>{t("تحديث", "Refresh")}</span>
+          </button>
+        }
+      />
 
       {/* Grandfathering Assurance Banner */}
       <div className="rounded-2xl border border-blue-100 bg-blue-50/70 px-5 py-3.5 flex items-center gap-3 text-xs text-blue-900">

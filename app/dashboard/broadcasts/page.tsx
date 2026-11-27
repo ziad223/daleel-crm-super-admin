@@ -141,35 +141,33 @@ export default function ProviderBroadcastsPage() {
 
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<Megaphone className="w-5 h-5" />}
-          title={t("التعميمات والإعلانات العامة للمنصة", "System Broadcasts & Announcements")}
-          subtitle={t(
-            "نشر تنبيهات الصيانة والتحديثات الجديدة لجميع الشركات أو لشركات باقة محددة باللغتين العربية والإنجليزية.",
-            "Publish bilingual platform announcements to all companies or target a specific subscription tier.",
-          )}
-          actions={
-            <>
-              <button type="button" onClick={() => void load()} disabled={loading} className="btn-outline">
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-                <span>{t("تحديث", "Refresh")}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTargetPlanId(plans[0]?.id ?? "");
-                  setIsModalOpen(true);
-                }}
-                className="btn-primary"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{t("تعميم جديد", "New Broadcast")}</span>
-              </button>
-            </>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<Megaphone className="w-5 h-5" />}
+        title={t("التعميمات والإعلانات العامة للمنصة", "System Broadcasts & Announcements")}
+        subtitle={t(
+          "نشر تنبيهات الصيانة والتحديثات الجديدة لجميع الشركات أو لشركات باقة محددة باللغتين العربية والإنجليزية.",
+          "Publish bilingual platform announcements to all companies or target a specific subscription tier.",
+        )}
+        actions={
+          <>
+            <button type="button" onClick={() => void load()} disabled={loading} className="btn-outline">
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{t("تحديث", "Refresh")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTargetPlanId(plans[0]?.id ?? "");
+                setIsModalOpen(true);
+              }}
+              className="btn-primary"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t("تعميم جديد", "New Broadcast")}</span>
+            </button>
+          </>
+        }
+      />
 
       <div className="space-y-4">
         {items.length === 0 && !loading ? (

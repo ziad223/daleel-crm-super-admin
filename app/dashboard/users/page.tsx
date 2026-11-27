@@ -49,28 +49,26 @@ export default function ProviderTeamPage() {
 
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<Users className="h-5 w-5" />}
-          title={ar ? "مشرفو المنصة والصلاحيات" : "Platform Administrators"}
-          subtitle={
-            ar
-              ? "عرض حسابات فريق إدارة المنصة، حالة المصادقة الثنائية، والصلاحيات المسندة لكل مشرف."
-              : "Review platform administrator accounts, MFA enrollment posture, and assigned capabilities."
-          }
-          actions={
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => void load()}
-              className="btn-outline"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              <span>{ar ? "تحديث" : "Refresh"}</span>
-            </button>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<Users className="h-5 w-5" />}
+        title={ar ? "مشرفو المنصة والصلاحيات" : "Platform Administrators"}
+        subtitle={
+          ar
+            ? "عرض حسابات فريق إدارة المنصة، حالة المصادقة الثنائية، والصلاحيات المسندة لكل مشرف."
+            : "Review platform administrator accounts, MFA enrollment posture, and assigned capabilities."
+        }
+        actions={
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void load()}
+            className="btn-outline"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            <span>{ar ? "تحديث" : "Refresh"}</span>
+          </button>
+        }
+      />
 
       {error && (
         <div

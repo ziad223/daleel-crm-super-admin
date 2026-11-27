@@ -423,61 +423,59 @@ export default function CompanyDetailPage() {
 
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          breadcrumb={
-            <Link
-              href="/dashboard/companies"
-              className="inline-flex items-center gap-1.5 hover:text-[var(--primary)]"
+      <PageHeader
+        breadcrumb={
+          <Link
+            href="/dashboard/companies"
+            className="inline-flex items-center gap-1.5 hover:text-[var(--primary)]"
+          >
+            <BackIcon className="w-3.5 h-3.5" />
+            <span>{t("العودة لقائمة الشركات", "Back to Companies")}</span>
+          </Link>
+        }
+        icon={<Building2 className="h-5 w-5" />}
+        title={company.display_name}
+        badge={
+          <div className="inline-flex items-center gap-2">
+            <StatusBadge status={company.status} dot />
+            {company.is_demo && (
+              <StatusBadge
+                variant="info"
+                label={t(`بيئة ديمو (${company.demo_template ?? "general"})`, `Demo Sandbox (${company.demo_template ?? "general"})`)}
+              />
+            )}
+          </div>
+        }
+        subtitle={
+          <span dir="ltr" className="font-mono text-xs">
+            {company.hostname ?? company.slug}
+          </span>
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              disabled={loading || busy}
+              onClick={() => void load()}
+              className="btn-outline"
             >
-              <BackIcon className="w-3.5 h-3.5" />
-              <span>{t("العودة لقائمة الشركات", "Back to Companies")}</span>
-            </Link>
-          }
-          icon={<Building2 className="h-5 w-5" />}
-          title={company.display_name}
-          badge={
-            <div className="inline-flex items-center gap-2">
-              <StatusBadge status={company.status} dot />
-              {company.is_demo && (
-                <StatusBadge
-                  variant="info"
-                  label={t(`بيئة ديمو (${company.demo_template ?? "general"})`, `Demo Sandbox (${company.demo_template ?? "general"})`)}
-                />
-              )}
-            </div>
-          }
-          subtitle={
-            <span dir="ltr" className="font-mono text-xs">
-              {company.hostname ?? company.slug}
-            </span>
-          }
-          actions={
-            <>
-              <button
-                type="button"
-                disabled={loading || busy}
-                onClick={() => void load()}
-                className="btn-outline"
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{t("تحديث", "Refresh")}</span>
+            </button>
+            {hostUrl && (
+              <a
+                href={hostUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary"
               >
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-                <span>{t("تحديث", "Refresh")}</span>
-              </button>
-              {hostUrl && (
-                <a
-                  href={hostUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-primary"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                  <span>{t("فتح مساحة الشركة", "Open Workspace")}</span>
-                </a>
-              )}
-            </>
-          }
-        />
-      </div>
+                <ExternalLink className="w-4 h-4" />
+                <span>{t("فتح مساحة الشركة", "Open Workspace")}</span>
+              </a>
+            )}
+          </>
+        }
+      />
 
       {/* Demo Sandbox Quick Bar */}
       {company.is_demo && (

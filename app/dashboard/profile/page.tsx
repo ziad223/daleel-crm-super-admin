@@ -79,34 +79,32 @@ export default function ProfilePage() {
 
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<User className="h-5 w-5" />}
-          title={ar ? "ملف مشرف المنصة والجلسة" : "Administrator Profile & Session"}
-          subtitle={
-            ar
-              ? "بيانات الهوية الفعلية المتصلة بالخادم، صلاحيات التحكم، وحالة الجلسة الأمنية الحالية."
-              : "Live server-authenticated identity, active provider capabilities, and current session boundaries."
-          }
-          actions={
-            <>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void load()}
-                className="btn-outline"
-              >
-                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-                <span>{ar ? "تحديث" : "Refresh"}</span>
-              </button>
-              <Link href="/dashboard/security" className="btn-primary">
-                <Shield className="h-4 w-4" />
-                <span>{ar ? "سياسة الأمان و MFA" : "Security & MFA Policy"}</span>
-              </Link>
-            </>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<User className="h-5 w-5" />}
+        title={ar ? "ملف مشرف المنصة والجلسة" : "Administrator Profile & Session"}
+        subtitle={
+          ar
+            ? "بيانات الهوية الفعلية المتصلة بالخادم، صلاحيات التحكم، وحالة الجلسة الأمنية الحالية."
+            : "Live server-authenticated identity, active provider capabilities, and current session boundaries."
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void load()}
+              className="btn-outline"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{ar ? "تحديث" : "Refresh"}</span>
+            </button>
+            <Link href="/dashboard/security" className="btn-primary">
+              <Shield className="h-4 w-4" />
+              <span>{ar ? "سياسة الأمان و MFA" : "Security & MFA Policy"}</span>
+            </Link>
+          </>
+        }
+      />
 
       {error && (
         <div

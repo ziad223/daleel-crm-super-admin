@@ -316,30 +316,43 @@ export default function ProviderQuotationsPage() {
     active_pipeline_amount: "0.00",
   };
 
+  const uniqueCurrencies = Array.from(
+    new Set(items.map((q) => (q.currency_code || "").trim().toUpperCase()).filter(Boolean)),
+  );
+  const pipelineCurrency = uniqueCurrencies.length === 1 ? uniqueCurrencies[0] : uniqueCurrencies.length === 0 ? "SAR" : null;
+  const activePipelineDisplay = pipelineCurrency
+    ? `${Number.parseFloat(summary.active_pipeline_amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${pipelineCurrency}`
+    : uniqueCurrencies
+        .map((curr) => {
+          const sum = items
+            .filter((q) => q.currency_code.toUpperCase() === curr && ["DRAFT", "SENT", "ACCEPTED"].includes(q.status))
+            .reduce((acc, q) => acc + (Number.parseFloat(q.total_amount) || 0), 0);
+          return `${sum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${curr}`;
+        })
+        .join(" · ");
+
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<FileText className="w-5 h-5" />}
-          title={t("عروض أسعار اشتراكات الشركات (B2B)", "Provider B2B Commercial Quotations")}
-          subtitle={t(
-            "إصدار عروض أسعار رسمية مخصصة للشركات والعملاء المحتملين مع تحديد الباقة والمزايا والحدود والتحويل الفوري إلى فاتورة وتفعيل الاشتراك.",
-            "Build custom B2B SaaS offers for companies and prospects with tailored plan entitlements, line items, and one-click invoice conversion.",
-          )}
-          actions={
-            <>
-              <button type="button" onClick={() => void load()} disabled={loading} className="btn-outline">
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-                <span>{t("تحديث", "Refresh")}</span>
-              </button>
-              <button type="button" onClick={openBuilder} className="btn-primary">
-                <Plus className="w-4 h-4" />
-                <span>{t("إنشاء عرض سعر جديد", "New B2B Quotation")}</span>
-              </button>
-            </>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<FileText className="w-5 h-5" />}
+        title={t("عروض أسعار اشتراكات الشركات (B2B)", "Provider B2B Commercial Quotations")}
+        subtitle={t(
+          "إصدار عروض أسعار رسمية مخصصة للشركات والعملاء المحتملين مع تحديد الباقة والمزايا والحدود والتحويل الفوري إلى فاتورة وتفعيل الاشتراك.",
+          "Build custom B2B SaaS offers for companies and prospects with tailored plan entitlements, line items, and one-click invoice conversion.",
+        )}
+        actions={
+          <>
+            <button type="button" onClick={() => void load()} disabled={loading} className="btn-outline">
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{t("تحديث", "Refresh")}</span>
+            </button>
+            <button type="button" onClick={openBuilder} className="btn-primary">
+              <Plus className="w-4 h-4" />
+              <span>{t("إنشاء عرض سعر جديد", "New B2B Quotation")}</span>
+            </button>
+          </>
+        }
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -363,14 +376,14 @@ export default function ProviderQuotationsPage() {
         />
         <StatCard
           label={t("قيمة العروض النشطة", "Active Offer Pipeline")}
-          value={`${Number.parseFloat(summary.active_pipeline_amount).toLocaleString()} SAR`}
+          value={activePipelineDisplay}
           tone="amber"
           icon={<TrendingUp className="w-5 h-5" />}
         />
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
           <input
@@ -387,12 +400,12 @@ export default function ProviderQuotationsPage() {
           className="input sm:w-52"
         >
           <option value="">{t("جميع الحالات", "All Statuses")}</option>
-          <option value="DRAFT">{t("مسودة (DRAFT)", "Draft")}</option>
-          <option value="SENT">{t("مرسل (SENT)", "Sent")}</option>
-          <option value="ACCEPTED">{t("مقبول (ACCEPTED)", "Accepted")}</option>
-          <option value="CONVERTED">{t("محوّل لفاتورة (CONVERTED)", "Converted")}</option>
-          <option value="REJECTED">{t("مرفوض (REJECTED)", "Rejected")}</option>
-          <option value="EXPIRED">{t("منتهي (EXPIRED)", "Expired")}</option>
+          <option value="DRAFT">{t("مسودة", "Draft")}</option>
+          <option value="SENT">{t("مرسل", "Sent")}</option>
+          <option value="ACCEPTED">{t("مقبول", "Accepted")}</option>
+          <option value="CONVERTED">{t("محوّل لفاتورة", "Converted")}</option>
+          <option value="REJECTED">{t("مرفوض", "Rejected")}</option>
+          <option value="EXPIRED">{t("منتهي", "Expired")}</option>
         </select>
       </div>
 

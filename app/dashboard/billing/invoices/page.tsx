@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { enumLabel, formatMoney } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -193,30 +194,53 @@ export default function ProviderInvoicesPage() {
     collected_amount: "0.00",
   };
 
+  const uniqueCurrencies = Array.from(
+    new Set(items.map((inv) => (inv.currency_code || "").trim().toUpperCase()).filter(Boolean)),
+  );
+  const singleCurrency = uniqueCurrencies.length === 1 ? uniqueCurrencies[0] : uniqueCurrencies.length === 0 ? "SAR" : null;
+  const collectedDisplay = singleCurrency
+    ? formatMoney(summary.collected_amount, singleCurrency, locale)
+    : uniqueCurrencies
+        .map((curr) => {
+          const sum = items
+            .filter((i) => i.currency_code.toUpperCase() === curr)
+            .reduce((acc, i) => acc + (Number.parseFloat(i.paid_amount) || 0), 0);
+          return formatMoney(sum, curr, locale);
+        })
+        .join(" · ");
+  const outstandingDisplay = singleCurrency
+    ? formatMoney(summary.outstanding_amount, singleCurrency, locale)
+    : uniqueCurrencies
+        .map((curr) => {
+          const sum = items
+            .filter((i) => i.currency_code.toUpperCase() === curr && i.status !== "VOID")
+            .reduce((acc, i) => acc + (Number.parseFloat(i.balance_due) || 0), 0);
+          return formatMoney(sum, curr, locale);
+        })
+        .join(" · ");
+
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<Receipt className="w-5 h-5" />}
-          title={t("فواتير اشتراكات الشركات والتحصيل", "Subscription Invoices & Settlements")}
-          subtitle={t(
-            "متابعة فواتير اشتراكات الشركات، تسجيل الدفعات البنكية، والتفعيل التلقائي للباقات.",
-            "Manage B2B subscription invoices, record settlements, and trigger automatic plan activation.",
-          )}
-          actions={
-            <>
-              <button type="button" onClick={() => void load()} disabled={loading} className="btn-outline">
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-                <span>{t("تحديث", "Refresh")}</span>
-              </button>
-              <button type="button" onClick={openCreate} className="btn-primary">
-                <Plus className="w-4 h-4" />
-                <span>{t("إصدار فاتورة مباشرة", "Issue Invoice")}</span>
-              </button>
-            </>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<Receipt className="w-5 h-5" />}
+        title={t("فواتير اشتراكات الشركات والتحصيل", "Subscription Invoices & Settlements")}
+        subtitle={t(
+          "متابعة فواتير اشتراكات الشركات، تسجيل الدفعات البنكية، والتفعيل التلقائي للباقات.",
+          "Manage B2B subscription invoices, record settlements, and trigger automatic plan activation.",
+        )}
+        actions={
+          <>
+            <button type="button" onClick={() => void load()} disabled={loading} className="btn-outline">
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{t("تحديث", "Refresh")}</span>
+            </button>
+            <button type="button" onClick={openCreate} className="btn-primary">
+              <Plus className="w-4 h-4" />
+              <span>{t("إصدار فاتورة مباشرة", "Issue Invoice")}</span>
+            </button>
+          </>
+        }
+      />
 
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -228,13 +252,13 @@ export default function ProviderInvoicesPage() {
         />
         <StatCard
           label={t("إجمالي المحصّل", "Collected Revenue")}
-          value={`${Number.parseFloat(summary.collected_amount).toLocaleString()} SAR`}
+          value={collectedDisplay}
           tone="emerald"
           icon={<Banknote className="w-5 h-5" />}
         />
         <StatCard
           label={t("مبالغ قيد التحصيل", "Outstanding Balance")}
-          value={`${Number.parseFloat(summary.outstanding_amount).toLocaleString()} SAR`}
+          value={outstandingDisplay}
           tone="amber"
           icon={<CheckCircle2 className="w-5 h-5" />}
         />
@@ -247,7 +271,7 @@ export default function ProviderInvoicesPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm flex flex-col sm:flex-row gap-3">
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
           <input
@@ -264,11 +288,11 @@ export default function ProviderInvoicesPage() {
           className="input sm:w-52"
         >
           <option value="">{t("جميع الحالات", "All Statuses")}</option>
-          <option value="DRAFT">{t("مسودة (DRAFT)", "Draft")}</option>
-          <option value="ISSUED">{t("مصدرة (ISSUED)", "Issued")}</option>
-          <option value="PARTIALLY_PAID">{t("مسددة جزئيًا", "Partially Paid")}</option>
-          <option value="PAID">{t("مدفوعة (PAID)", "Paid")}</option>
-          <option value="VOID">{t("ملغاة (VOID)", "Void")}</option>
+          {(["DRAFT", "ISSUED", "PARTIALLY_PAID", "PAID", "VOID"] as const).map((code) => (
+            <option key={code} value={code}>
+              {enumLabel("billing_status", code, locale)}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -307,16 +331,16 @@ export default function ProviderInvoicesPage() {
                       <div className="text-xs text-slate-500 font-mono">{inv.tenant_slug}</div>
                     </td>
                     <td className="px-5 py-3.5">
-                      <div className="font-medium text-slate-800">{inv.plan_name ?? "Custom"}</div>
-                      <div className="text-xs text-slate-500">{inv.billing_cycle}</div>
+                      <div className="font-medium text-slate-800">{inv.plan_name ?? t("مخصص", "Custom")}</div>
+                      <div className="text-xs text-slate-500">{enumLabel("billing_cycle", inv.billing_cycle, locale)}</div>
                     </td>
                     <td className="px-5 py-3.5 font-mono" dir="ltr">
                       <div className="font-bold text-slate-900">
-                        {Number.parseFloat(inv.total_amount).toLocaleString()} {inv.currency_code}
+                        {formatMoney(inv.total_amount, inv.currency_code, locale)}
                       </div>
                       {Number.parseFloat(inv.balance_due) > 0 && (
                         <div className="text-xs text-amber-700">
-                          Due: {Number.parseFloat(inv.balance_due).toLocaleString()}
+                          {t("المتبقي:", "Due:")} {formatMoney(inv.balance_due, inv.currency_code, locale)}
                         </div>
                       )}
                     </td>

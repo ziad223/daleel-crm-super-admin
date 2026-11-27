@@ -23,7 +23,10 @@ import {
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { enumLabel } from "@/lib/format";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { cn } from "@/lib/utils";
 
 type InquiryStatus = "NEW" | "CONTACTED" | "QUALIFIED" | "DEMO_CREATED" | "QUOTED" | "CLOSED" | "SPAM";
@@ -293,39 +296,33 @@ export default function MarketingInquiriesPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">
-            {isAr ? "صندوق طلبات التواصل وطلبات التجربة" : "Contact & Demo Inquiries Inbox"}
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {isAr
-              ? "إدارة الطلبات الواردة من الموقع التسويقي وتحويلها بنقرة واحدة إلى بيئة تجريبية أو عرض سعر B2B."
-              : "Triage leads submitted on the marketing website and convert them to a live demo or B2B quotation in one click."}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Link
-            href="/dashboard/marketing"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <Globe className="h-4 w-4 text-emerald-600" />
-            {isAr ? "إعدادات الموقع (CMS)" : "Marketing CMS"}
-          </Link>
-          <button
-            type="button"
-            onClick={() => void fetchInquiries()}
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-            {isAr ? "تحديث" : "Refresh"}
-          </button>
-        </div>
-      </div>
+    <section className="space-y-6">
+      <PageHeader
+        icon={<Inbox className="h-5 w-5" />}
+        title={isAr ? "صندوق طلبات التواصل وطلبات التجربة" : "Contact & Demo Inquiries Inbox"}
+        subtitle={
+          isAr
+            ? "إدارة الطلبات الواردة من الموقع التسويقي وتحويلها بنقرة واحدة إلى بيئة تجريبية أو عرض سعر B2B."
+            : "Triage leads submitted on the marketing website and convert them to a live demo or B2B quotation in one click."
+        }
+        actions={
+          <>
+            <Link href="/dashboard/marketing" className="btn-outline">
+              <Globe className="h-4 w-4 text-[var(--primary)]" />
+              <span>{isAr ? "إعدادات الموقع (CMS)" : "Marketing CMS"}</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => void fetchInquiries()}
+              disabled={loading}
+              className="btn-outline"
+            >
+              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+              <span>{isAr ? "تحديث" : "Refresh"}</span>
+            </button>
+          </>
+        }
+      />
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -357,7 +354,7 @@ export default function MarketingInquiriesPage() {
       </div>
 
       {/* Filters */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col gap-3 md:flex-row md:items-center">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 h-4 w-4 text-slate-400" />
           <input
@@ -365,19 +362,19 @@ export default function MarketingInquiriesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={isAr ? "ابحث برقم الطلب، الاسم، الشركة، أو البريد..." : "Search by INQ#, name, company, email..."}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 ps-10 pe-3.5 py-2 text-sm text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+            className="input ps-10"
           />
         </div>
 
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700"
+          className="input md:w-48"
         >
           <option value="">{isAr ? "كل الحالات" : "All Statuses"}</option>
           {(Object.keys(STATUS_LABELS) as InquiryStatus[]).map((st) => (
             <option key={st} value={st}>
-              {isAr ? STATUS_LABELS[st].ar : STATUS_LABELS[st].en}
+              {enumLabel("inquiry_status", st, locale)}
             </option>
           ))}
         </select>
@@ -385,86 +382,91 @@ export default function MarketingInquiriesPage() {
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700"
+          className="input md:w-48"
         >
           <option value="">{isAr ? "كل الأنواع" : "All Types"}</option>
           {(Object.keys(TYPE_LABELS) as InquiryType[]).map((tp) => (
             <option key={tp} value={tp}>
-              {isAr ? TYPE_LABELS[tp].ar : TYPE_LABELS[tp].en}
+              {enumLabel("inquiry_type", tp, locale)}
             </option>
           ))}
         </select>
       </div>
 
       {/* Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-start text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-              <tr>
-                <th className="px-4 py-3 text-start">{isAr ? "الرقم" : "Ref #"}</th>
-                <th className="px-4 py-3 text-start">{isAr ? "النوع" : "Type"}</th>
-                <th className="px-4 py-3 text-start">{isAr ? "مقدّم الطلب / الشركة" : "Contact / Company"}</th>
-                <th className="px-4 py-3 text-start">{isAr ? "الباقة / الحجم" : "Plan / Size"}</th>
-                <th className="px-4 py-3 text-start">{isAr ? "الحالة" : "Status"}</th>
-                <th className="px-4 py-3 text-start">{isAr ? "التحويلات" : "Conversions"}</th>
-                <th className="px-4 py-3 text-start">{isAr ? "التاريخ" : "Date"}</th>
-                <th className="px-4 py-3 text-end">{isAr ? "إجراء" : "Action"}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
+      <div className="table-wrap overflow-hidden">
+        {loading ? (
+          <div className="p-6 space-y-3">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
+            ))}
+          </div>
+        ) : inquiries.length === 0 ? (
+          <EmptyState
+            isSearch={Boolean(search.trim() || statusFilter || typeFilter)}
+            searchQuery={search}
+            title={isAr ? "لا توجد طلبات تواصل حالياً" : "No marketing inquiries yet"}
+            description={
+              isAr
+                ? "ستظهر هنا جميع طلبات التواصل وطلبات الحسابات التجريبية الواردة من الموقع التسويقي."
+                : "Contact form submissions and interactive demo requests from the public site appear here."
+            }
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-xs text-slate-400">
-                    {isAr ? "جاري تحميل الطلبات..." : "Loading inquiries..."}
-                  </td>
+                  <th>{isAr ? "الرقم" : "Ref #"}</th>
+                  <th>{isAr ? "النوع" : "Type"}</th>
+                  <th>{isAr ? "مقدّم الطلب / الشركة" : "Contact / Company"}</th>
+                  <th>{isAr ? "الباقة / الحجم" : "Plan / Size"}</th>
+                  <th>{isAr ? "الحالة" : "Status"}</th>
+                  <th>{isAr ? "التحويلات" : "Conversions"}</th>
+                  <th>{isAr ? "التاريخ" : "Date"}</th>
+                  <th className="text-end">{isAr ? "إجراء" : "Action"}</th>
                 </tr>
-              ) : inquiries.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-xs text-slate-400">
-                    {isAr ? "لا توجد طلبات مطابقة للبحث الحالي." : "No matching inquiries found."}
-                  </td>
-                </tr>
-              ) : (
-                inquiries.map((inq) => (
-                  <tr key={inq.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-4 py-3.5 font-mono text-xs font-bold text-slate-800 whitespace-nowrap">
+              </thead>
+              <tbody>
+                {inquiries.map((inq) => (
+                  <tr key={inq.id}>
+                    <td className="font-mono text-xs font-bold text-slate-900 whitespace-nowrap">
                       {inq.inquiry_number}
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td className="whitespace-nowrap">
                       <span
                         className={cn(
-                          "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold border",
+                          "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold border",
                           inq.inquiry_type === "DEMO_REQUEST"
                             ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                             : "bg-slate-100 text-slate-700 border-slate-200",
                         )}
                       >
-                        {isAr ? TYPE_LABELS[inq.inquiry_type]?.ar : TYPE_LABELS[inq.inquiry_type]?.en}
+                        {enumLabel("inquiry_type", inq.inquiry_type, locale)}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5">
-                      <div className="font-semibold text-slate-900 text-xs">{inq.full_name}</div>
-                      <div className="text-[11px] text-slate-500">
+                    <td>
+                      <div className="font-semibold text-slate-900 text-sm">{inq.full_name}</div>
+                      <div className="text-xs text-slate-500">
                         {inq.company_name ? `${inq.company_name} · ` : ""}
                         <span dir="ltr">{inq.email}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-600 whitespace-nowrap">
+                    <td className="text-xs text-slate-600 whitespace-nowrap">
                       {inq.interested_plan_code || "—"}
                       {inq.company_size ? <span className="text-slate-400"> · {inq.company_size}</span> : null}
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <span className={cn("inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", STATUS_BADGES[inq.status])}>
-                        {isAr ? STATUS_LABELS[inq.status]?.ar : STATUS_LABELS[inq.status]?.en}
+                    <td className="whitespace-nowrap">
+                      <span className={cn("inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold", STATUS_BADGES[inq.status])}>
+                        {enumLabel("inquiry_status", inq.status, locale)}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td className="whitespace-nowrap">
                       <div className="flex flex-wrap gap-1.5">
                         {inq.converted_tenant_id && (
                           <Link
                             href={`/dashboard/companies/${inq.converted_tenant_id}`}
-                            className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                            className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
                           >
                             <Rocket className="h-3 w-3" />
                             {inq.converted_tenant_slug || (isAr ? "شركة ديمو" : "Demo")}
@@ -473,35 +475,35 @@ export default function MarketingInquiriesPage() {
                         {inq.converted_quotation_id && (
                           <Link
                             href={`/dashboard/billing/quotations/${inq.converted_quotation_id}`}
-                            className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200 hover:bg-blue-100"
+                            className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 border border-blue-200 hover:bg-blue-100"
                           >
                             <FileText className="h-3 w-3" />
                             {inq.converted_quote_number || (isAr ? "عرض سعر" : "Quote")}
                           </Link>
                         )}
                         {!inq.converted_tenant_id && !inq.converted_quotation_id && (
-                          <span className="text-[11px] text-slate-400">—</span>
+                          <span className="text-xs text-slate-400">—</span>
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 text-[11px] text-slate-500 whitespace-nowrap">
+                    <td className="text-xs text-slate-500 whitespace-nowrap tabular-nums">
                       {new Date(inq.created_at).toLocaleDateString(isAr ? "ar-EG" : "en-US")}
                     </td>
-                    <td className="px-4 py-3.5 text-end whitespace-nowrap">
+                    <td className="text-end whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => openModal(inq)}
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        className="btn-outline btn-sm"
                       >
                         {isAr ? "عرض وتحويل" : "Open"}
                       </button>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Inquiry Detail & One-Click Conversion Modal */}
@@ -861,7 +863,7 @@ export default function MarketingInquiriesPage() {
                   <button
                     type="button"
                     onClick={() => setSelected(null)}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="btn-outline"
                   >
                     {isAr ? "إغلاق" : "Close"}
                   </button>
@@ -869,7 +871,7 @@ export default function MarketingInquiriesPage() {
                     type="button"
                     onClick={() => void handleSaveDetail()}
                     disabled={savingDetail}
-                    className="rounded-xl bg-slate-900 px-5 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                    className="btn-primary"
                   >
                     {savingDetail ? (isAr ? "جاري الحفظ..." : "Saving...") : isAr ? "حفظ التحديثات" : "Save Changes"}
                   </button>
@@ -879,6 +881,6 @@ export default function MarketingInquiriesPage() {
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

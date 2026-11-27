@@ -22,13 +22,13 @@ export interface StatCardProps {
 }
 
 const TONE_CLASSES: Record<StatCardTone, string> = {
-  primary: "bg-blue-50 text-[var(--primary)] dark:bg-blue-950/50 dark:text-blue-300",
-  emerald: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300",
-  amber: "bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-300",
-  blue: "bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-300",
-  violet: "bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-300",
-  rose: "bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300",
-  slate: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+  primary: "bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary-border)]",
+  emerald: "bg-emerald-50 text-emerald-700 border border-emerald-200/70",
+  amber: "bg-amber-50 text-amber-700 border border-amber-200/70",
+  blue: "bg-sky-50 text-sky-700 border border-sky-200/70",
+  violet: "bg-violet-50 text-violet-700 border border-violet-200/70",
+  rose: "bg-rose-50 text-rose-700 border border-rose-200/70",
+  slate: "bg-slate-100 text-slate-700 border border-slate-200/80",
 };
 
 export function StatCard({
@@ -42,18 +42,18 @@ export function StatCard({
 }: StatCardProps) {
   return (
     <div className={`stat-card flex items-start justify-between gap-4 text-start ${className}`.trim()}>
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <p className="text-xs font-semibold text-slate-500">
             {label}
           </p>
           {badge}
         </div>
-        <p className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 tabular-nums">
+        <div className="text-2xl font-extrabold text-slate-900 tabular-nums leading-tight">
           {value}
-        </p>
+        </div>
         {subtitle && (
-          <div className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</div>
+          <div className="text-xs text-slate-500 leading-relaxed">{subtitle}</div>
         )}
       </div>
       {icon && (

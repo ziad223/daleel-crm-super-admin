@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { providerGet } from "@/lib/provider-api";
+import { enumLabel } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -23,7 +24,8 @@ type EventRow = {
 };
 
 export default function AuditPage() {
-  const ar = useLanguage().locale === "ar";
+  const { locale } = useLanguage();
+  const ar = locale === "ar";
   const [rows, setRows] = useState<EventRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -62,28 +64,26 @@ export default function AuditPage() {
 
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<FileSearch className="h-5 w-5" />}
-          title={ar ? "سجل التدقيق الأمني" : "Security Audit Logs"}
-          subtitle={
-            ar
-              ? "سجل غير قابل للتعديل لكافة الأحداث الأمنية والإدارية عبر المنصة."
-              : "Immutable trail of administrative, provisioning, and security events across the platform."
-          }
-          actions={
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => void load()}
-              className="btn-outline"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-              <span>{ar ? "تحديث السجل" : "Refresh"}</span>
-            </button>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<FileSearch className="h-5 w-5" />}
+        title={ar ? "سجل التدقيق الأمني" : "Security Audit Logs"}
+        subtitle={
+          ar
+            ? "سجل غير قابل للتعديل لكافة الأحداث الأمنية والإدارية عبر المنصة."
+            : "Immutable trail of administrative, provisioning, and security events across the platform."
+        }
+        actions={
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void load()}
+            className="btn-outline"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            <span>{ar ? "تحديث السجل" : "Refresh"}</span>
+          </button>
+        }
+      />
 
       {error && (
         <div
@@ -95,7 +95,7 @@ export default function AuditPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="md:col-span-2 relative">
           <Search className="pointer-events-none w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
           <input
@@ -117,8 +117,8 @@ export default function AuditPage() {
           onChange={(e) => setOutcomeFilter(e.target.value)}
         >
           <option value="">{ar ? "جميع النتائج" : "All Outcomes"}</option>
-          <option value="SUCCESS">{ar ? "ناجحة (SUCCESS)" : "Success"}</option>
-          <option value="DENIED">{ar ? "مرفوضة (DENIED)" : "Denied"}</option>
+          <option value="SUCCESS">{enumLabel("audit_outcome", "SUCCESS", locale)}</option>
+          <option value="DENIED">{enumLabel("audit_outcome", "DENIED", locale)}</option>
         </select>
       </div>
 

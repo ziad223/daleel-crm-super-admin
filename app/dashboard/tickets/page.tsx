@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { providerGet, type ApiError } from "@/lib/provider-api";
+import { enumLabel } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -111,22 +112,20 @@ function ProviderSupportTicketsContent() {
 
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<LifeBuoy className="w-5 h-5" />}
-          title={t("مركز الدعم الفني وتذاكر الشركات", "Technical Support & Ticketing Center")}
-          subtitle={t(
-            "إدارة طلبات الدعم الفني الواردة من الشركات بمعزل تام عن بياناتها التشغيلية، مع دعم الملاحظات الداخلية للفريق.",
-            "Manage incoming tenant support requests with non-PII diagnostics, screenshot previews, and internal team notes.",
-          )}
-          actions={
-            <button type="button" onClick={() => void load()} disabled={loading} className="btn-outline">
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-              <span>{t("تحديث", "Refresh")}</span>
-            </button>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<LifeBuoy className="w-5 h-5" />}
+        title={t("مركز الدعم الفني وتذاكر الشركات", "Technical Support & Ticketing Center")}
+        subtitle={t(
+          "إدارة طلبات الدعم الفني الواردة من الشركات بمعزل تام عن بياناتها التشغيلية، مع دعم الملاحظات الداخلية للفريق.",
+          "Manage incoming tenant support requests with non-PII diagnostics, screenshot previews, and internal team notes.",
+        )}
+        actions={
+          <button type="button" onClick={() => void load()} disabled={loading} className="btn-outline">
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            <span>{t("تحديث", "Refresh")}</span>
+          </button>
+        }
+      />
 
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -149,7 +148,7 @@ function ProviderSupportTicketsContent() {
           icon={<CheckCircle2 className="w-5 h-5" />}
         />
         <StatCard
-          label={t("عاجلة (URGENT)", "Urgent Priority")}
+          label={t("تذاكر عاجلة", "Urgent Priority")}
           value={summary.urgent}
           tone="rose"
           icon={<AlertTriangle className="w-5 h-5" />}
@@ -157,7 +156,7 @@ function ProviderSupportTicketsContent() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="relative lg:col-span-2">
           <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
           <input
@@ -180,28 +179,29 @@ function ProviderSupportTicketsContent() {
 
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="input">
           <option value="">{t("جميع الحالات", "All Statuses")}</option>
-          <option value="OPEN">{t("مفتوحة (OPEN)", "Open")}</option>
-          <option value="IN_PROGRESS">{t("قيد المعالجة", "In Progress")}</option>
-          <option value="WAITING_CUSTOMER">{t("بانتظار العميل", "Waiting Customer")}</option>
-          <option value="RESOLVED">{t("تم الحل", "Resolved")}</option>
-          <option value="CLOSED">{t("مغلقة", "Closed")}</option>
+          {(["OPEN", "IN_PROGRESS", "WAITING_CUSTOMER", "RESOLVED", "CLOSED"] as const).map((code) => (
+            <option key={code} value={code}>
+              {enumLabel("ticket_status", code, locale)}
+            </option>
+          ))}
         </select>
 
         <div className="flex gap-2">
           <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="input flex-1">
             <option value="">{t("الأولوية", "Priority")}</option>
-            <option value="URGENT">URGENT</option>
-            <option value="HIGH">HIGH</option>
-            <option value="MEDIUM">MEDIUM</option>
-            <option value="LOW">LOW</option>
+            {(["URGENT", "HIGH", "MEDIUM", "LOW"] as const).map((code) => (
+              <option key={code} value={code}>
+                {enumLabel("ticket_priority", code, locale)}
+              </option>
+            ))}
           </select>
           <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="input flex-1">
             <option value="">{t("التصنيف", "Category")}</option>
-            <option value="TECHNICAL">TECHNICAL</option>
-            <option value="BILLING">BILLING</option>
-            <option value="FEATURE_REQUEST">FEATURE</option>
-            <option value="ACCESS_ROLES">ACCESS</option>
-            <option value="OTHER">OTHER</option>
+            {(["TECHNICAL", "BILLING", "FEATURE_REQUEST", "ACCESS_ROLES", "OTHER"] as const).map((code) => (
+              <option key={code} value={code}>
+                {enumLabel("ticket_category", code, locale)}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -241,7 +241,7 @@ function ProviderSupportTicketsContent() {
                     </td>
                     <td className="px-5 py-3.5">
                       <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                        {tk.category}
+                        {enumLabel("ticket_category", tk.category, locale)}
                       </span>
                     </td>
                     <td className="px-5 py-3.5">
@@ -255,7 +255,7 @@ function ProviderSupportTicketsContent() {
                                 ? "info"
                                 : "neutral"
                         }
-                        label={tk.priority}
+                        label={enumLabel("ticket_priority", tk.priority, locale)}
                       />
                     </td>
                     <td className="px-5 py-3.5">

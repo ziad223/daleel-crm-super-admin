@@ -90,46 +90,44 @@ export default function CompaniesPage() {
 
   return (
     <section className="space-y-6">
-      <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-        <PageHeader
-          icon={<Building2 className="h-5 w-5" />}
-          title={ar ? "إدارة الشركات والبيئات التجريبية" : "Companies & Sandbox Directory"}
-          subtitle={
-            ar
-              ? "استعراض جميع الشركات المؤسسة، الاشتراكات المخصصة، وبيئات الديمو التفاعلية."
-              : "Manage live tenant workspaces, custom entitlements, and interactive demo sandboxes."
-          }
-          actions={
-            <>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={load}
-                className="btn-outline"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-                <span>{ar ? "تحديث" : "Refresh"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowDemoModal(true)}
-                className="btn-outline border-violet-200 text-violet-700 hover:bg-violet-50"
-              >
-                <FlaskConical className="w-4 h-4" />
-                <span>{ar ? "إنشاء ديمو / تجربة" : "Create Demo / Trial"}</span>
-              </button>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => setShowAddCompanyModal(true)}
-              >
-                <Plus className="w-4 h-4" />
-                <span>{ar ? "إنشاء شركة" : "Create Company"}</span>
-              </button>
-            </>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<Building2 className="h-5 w-5" />}
+        title={ar ? "إدارة الشركات والبيئات التجريبية" : "Companies & Sandbox Directory"}
+        subtitle={
+          ar
+            ? "استعراض جميع الشركات المؤسسة، الاشتراكات المخصصة، وبيئات الديمو التفاعلية."
+            : "Manage live tenant workspaces, custom entitlements, and interactive demo sandboxes."
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={load}
+              className="btn-outline"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{ar ? "تحديث" : "Refresh"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDemoModal(true)}
+              className="btn-outline border-violet-200 text-violet-700 hover:bg-violet-50"
+            >
+              <FlaskConical className="w-4 h-4" />
+              <span>{ar ? "إنشاء ديمو / تجربة" : "Create Demo / Trial"}</span>
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => setShowAddCompanyModal(true)}
+            >
+              <Plus className="w-4 h-4" />
+              <span>{ar ? "إنشاء شركة" : "Create Company"}</span>
+            </button>
+          </>
+        }
+      />
 
       {error && (
         <div

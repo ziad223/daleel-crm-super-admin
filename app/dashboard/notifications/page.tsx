@@ -165,40 +165,38 @@ export default function ProviderNotificationsPage() {
 
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<Bell className="h-5 w-5" />}
-          title={t("مركز تنبيهات المنصة", "Platform Notifications")}
-          subtitle={t(
-            "متابعة تذاكر الدعم الفني للشركات، الاشتراكات المقتربة من الانتهاء، وفواتير المنصة الفورية.",
-            "Monitor incoming support tickets, expiring company subscriptions, and B2B billing events.",
-          )}
-          actions={
-            <>
+      <PageHeader
+        icon={<Bell className="h-5 w-5" />}
+        title={t("مركز تنبيهات المنصة", "Platform Notifications")}
+        subtitle={t(
+          "متابعة تذاكر الدعم الفني للشركات، الاشتراكات المقتربة من الانتهاء، وفواتير المنصة الفورية.",
+          "Monitor incoming support tickets, expiring company subscriptions, and B2B billing events.",
+        )}
+        actions={
+          <>
+            <button
+              type="button"
+              disabled={loading || busy}
+              onClick={() => void load()}
+              className="btn-outline"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{t("تحديث", "Refresh")}</span>
+            </button>
+            {summary.unread > 0 && (
               <button
                 type="button"
-                disabled={loading || busy}
-                onClick={() => void load()}
-                className="btn-outline"
+                disabled={busy}
+                onClick={() => void markAllRead()}
+                className="btn-primary"
               >
-                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-                <span>{t("تحديث", "Refresh")}</span>
+                <CheckCheck className="h-4 w-4" />
+                <span>{t("تحديد الكل كمقروء", "Mark All Read")}</span>
               </button>
-              {summary.unread > 0 && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void markAllRead()}
-                  className="btn-primary"
-                >
-                  <CheckCheck className="h-4 w-4" />
-                  <span>{t("تحديد الكل كمقروء", "Mark All Read")}</span>
-                </button>
-              )}
-            </>
-          }
-        />
-      </div>
+            )}
+          </>
+        }
+      />
 
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

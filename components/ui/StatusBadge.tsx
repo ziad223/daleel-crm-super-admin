@@ -26,10 +26,10 @@ const VARIANT_CLASSES: Record<StatusBadgeVariant, string> = {
 };
 
 const DOT_CLASSES: Record<StatusBadgeVariant, string> = {
-  success: "bg-emerald-500",
-  warning: "bg-amber-500",
-  danger: "bg-red-500",
-  info: "bg-blue-500",
+  success: "bg-emerald-600",
+  warning: "bg-amber-600",
+  danger: "bg-rose-600",
+  info: "bg-blue-600",
   neutral: "bg-slate-400",
 };
 
@@ -47,6 +47,8 @@ export function resolveStatusVariant(status?: string | null): StatusBadgeVariant
     case "APPROVED":
     case "REQUIRED":
     case "CONVERTED":
+    case "RESOLVED":
+    case "DEMO_CREATED":
       return "success";
     case "PENDING":
     case "PENDING_APPROVAL":
@@ -58,6 +60,10 @@ export function resolveStatusVariant(status?: string | null): StatusBadgeVariant
     case "OPTIONAL":
     case "IN_PROGRESS":
     case "CONTACTED":
+    case "GRACE":
+    case "PAST_DUE":
+    case "WAITING_CUSTOMER":
+    case "QUOTED":
       return "warning";
     case "REJECTED":
     case "REVOKED":
@@ -68,6 +74,9 @@ export function resolveStatusVariant(status?: string | null): StatusBadgeVariant
     case "DENIED":
     case "LOST":
     case "OVERDUE":
+    case "HIGH":
+    case "URGENT":
+    case "SPAM":
       return "danger";
     case "READY":
     case "OPEN":
@@ -77,6 +86,9 @@ export function resolveStatusVariant(status?: string | null): StatusBadgeVariant
     case "NEGOTIATION":
     case "MONTHLY":
     case "ANNUAL":
+    case "YEARLY":
+    case "TRIAL":
+    case "MEDIUM":
       return "info";
     default:
       return "neutral";

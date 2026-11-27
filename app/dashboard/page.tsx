@@ -148,47 +148,45 @@ export default function SuperAdminDashboard() {
 
   return (
     <section className="space-y-6">
-      <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-        <PageHeader
-          icon={<LayoutDashboard className="h-5 w-5" />}
-          title={ar ? "لوحة تحكم المنصة المركزية (SaaS Control Plane)" : "Platform SaaS Control Plane"}
-          badge={<StatusBadge variant="success" label={ar ? "المزوّد الرئيسي" : "Super Admin"} dot />}
-          subtitle={
-            ar
-              ? "متابعة الإيرادات المتكررة الفعلية، التجديدات القريبة، الباقات المرنة، وبيئات الديمو التفاعلية."
-              : "Monitor live recurring revenue, upcoming renewals, dynamic plans, and interactive demo sandboxes."
-          }
-          actions={
-            <>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void load()}
-                className="btn-outline"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-                <span>{ar ? "تحديث" : "Refresh"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowDemoModal(true)}
-                className="btn-outline border-violet-200 text-violet-700 hover:bg-violet-50"
-              >
-                <FlaskConical className="w-4 h-4" />
-                <span>{ar ? "إطلاق ديمو / تجربة" : "Launch Demo / Trial"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowAddCompanyModal(true)}
-                className="btn-primary"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{ar ? "إنشاء شركة جديدة" : "Provision Company"}</span>
-              </button>
-            </>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<LayoutDashboard className="h-5 w-5" />}
+        title={ar ? "لوحة تحكم المنصة المركزية (SaaS Control Plane)" : "Platform SaaS Control Plane"}
+        badge={<StatusBadge variant="success" label={ar ? "المزوّد الرئيسي" : "Super Admin"} dot />}
+        subtitle={
+          ar
+            ? "متابعة الإيرادات المتكررة الفعلية، التجديدات القريبة، الباقات المرنة، وبيئات الديمو التفاعلية."
+            : "Monitor live recurring revenue, upcoming renewals, dynamic plans, and interactive demo sandboxes."
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void load()}
+              className="btn-outline"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{ar ? "تحديث" : "Refresh"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDemoModal(true)}
+              className="btn-outline border-violet-200 text-violet-700 hover:bg-violet-50"
+            >
+              <FlaskConical className="w-4 h-4" />
+              <span>{ar ? "إطلاق ديمو / تجربة" : "Launch Demo / Trial"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddCompanyModal(true)}
+              className="btn-primary"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{ar ? "إنشاء شركة جديدة" : "Provision Company"}</span>
+            </button>
+          </>
+        }
+      />
 
       {error && (
         <div

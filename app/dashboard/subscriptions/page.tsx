@@ -157,28 +157,26 @@ export default function SubscriptionsPage() {
 
   return (
     <section className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-        <PageHeader
-          icon={<CreditCard className="h-5 w-5" />}
-          title={ar ? "إدارة الاشتراكات واستثناءات الحدود" : "Subscriptions & Quota Overrides"}
-          subtitle={
-            ar
-              ? "ربط الشركات بباقات المنصة، تجديد الفترات الزمنية، وتخصيص حدود السعة لكل شركة."
-              : "Assign plans to tenant workspaces, renew billing cycles, and configure custom limit overrides."
-          }
-          actions={
-            <button
-              type="button"
-              disabled={loading || busy}
-              onClick={() => void load()}
-              className="btn-outline"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-              <span>{ar ? "تحديث" : "Refresh"}</span>
-            </button>
-          }
-        />
-      </div>
+      <PageHeader
+        icon={<CreditCard className="h-5 w-5" />}
+        title={ar ? "إدارة الاشتراكات واستثناءات الحدود" : "Subscriptions & Quota Overrides"}
+        subtitle={
+          ar
+            ? "ربط الشركات بباقات المنصة، تجديد الفترات الزمنية، وتخصيص حدود السعة لكل شركة."
+            : "Assign plans to tenant workspaces, renew billing cycles, and configure custom limit overrides."
+        }
+        actions={
+          <button
+            type="button"
+            disabled={loading || busy}
+            onClick={() => void load()}
+            className="btn-outline"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            <span>{ar ? "تحديث" : "Refresh"}</span>
+          </button>
+        }
+      />
 
       {errorMsg && (
         <div

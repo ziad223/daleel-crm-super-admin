@@ -1,26 +1,36 @@
 "use client";
 
 import React, { Suspense, useState, useRef, useEffect, useMemo } from "react";
-import { Search, Menu, Ticket, Building2, CornerDownLeft, LayoutDashboard, FileText, X } from "lucide-react";
+import {
+  Search,
+  Menu,
+  CornerDownLeft,
+  LayoutDashboard,
+  Building2,
+  Receipt,
+  LifeBuoy,
+  Globe,
+  Shield,
+  BarChart3,
+  X,
+} from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { ProviderNotificationBell } from "@/components/notifications/ProviderNotificationBell";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { useData } from "@/lib/context/DataContext";
 import { cn } from "@/lib/utils";
 
-type SearchResultItem = {
-  id: string | number;
-  title: string;
-  subtitle: string;
-  category: "companies" | "pages" | "invoices" | "tickets";
-  href: string;
+type QuickJumpItem = {
+  path: string;
+  labelAr: string;
+  labelEn: string;
+  keywords: string;
+  category: "tenants" | "billing" | "support" | "marketing" | "governance";
 };
 
-function SearchInput() {
-  const { t, locale, dir } = useLanguage();
+function QuickJumpSearch() {
+  const { locale } = useLanguage();
   const isAr = locale === "ar";
   const router = useRouter();
-  const { companies } = useData();
 
   const [query, setQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
@@ -34,7 +44,6 @@ function SearchInput() {
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Global listener for Ctrl+K / ⌘K to focus search input
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -47,60 +56,41 @@ function SearchInput() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  const allRoutes: QuickJumpItem[] = useMemo(
+    () => [
+      { path: "/dashboard", labelAr: "لوحة القيادة الرئيسية", labelEn: "Platform Overview", keywords: "dashboard home overview الرئيسية", category: "tenants" },
+      { path: "/dashboard/companies", labelAr: "الشركات والمساحات", labelEn: "Companies Directory", keywords: "companies tenants شركات ديمو", category: "tenants" },
+      { path: "/dashboard/plans", labelAr: "الباقات والخطط", labelEn: "Subscription Plans", keywords: "plans pricing باقات خطط", category: "billing" },
+      { path: "/dashboard/subscriptions", labelAr: "الاشتراكات والحدود", labelEn: "Subscriptions & Overrides", keywords: "subscriptions quotas اشتراكات حدود", category: "billing" },
+      { path: "/dashboard/billing/quotations", labelAr: "عروض أسعار الشركات (B2B)", labelEn: "B2B Quotations", keywords: "quotations quotes billing عروض اسعار", category: "billing" },
+      { path: "/dashboard/billing/invoices", labelAr: "فواتير الاشتراكات", labelEn: "Subscription Invoices", keywords: "invoices billing payments فواتير مدفوعات", category: "billing" },
+      { path: "/dashboard/tickets", labelAr: "مركز الدعم الفني", labelEn: "Support Center", keywords: "tickets support helpdesk تذاكر دعم", category: "support" },
+      { path: "/dashboard/broadcasts", labelAr: "التعميمات والإعلانات", labelEn: "System Broadcasts", keywords: "broadcasts announcements تعميمات اعلانات", category: "support" },
+      { path: "/dashboard/notifications", labelAr: "مركز الإشعارات", labelEn: "Notifications Center", keywords: "notifications alerts اشعارات تنبيهات", category: "support" },
+      { path: "/dashboard/reports", labelAr: "التقارير والتحليلات التنفيذية", labelEn: "Executive Reports & Analytics", keywords: "reports mrr arr analytics تقارير تحليلات", category: "tenants" },
+      { path: "/dashboard/marketing", labelAr: "استوديو الموقع التسويقي (CMS)", labelEn: "Marketing CMS Studio", keywords: "marketing cms website brand تسويق موقع علامة", category: "marketing" },
+      { path: "/dashboard/marketing/inquiries", labelAr: "صندوق طلبات التواصل والتجربة", labelEn: "Contact & Demo Inquiries", keywords: "inquiries leads demo contact طلبات تواصل تجربة", category: "marketing" },
+      { path: "/dashboard/users", labelAr: "مشرفو المنصة", labelEn: "Platform Administrators", keywords: "users admins team مشرفين فريق", category: "governance" },
+      { path: "/dashboard/approvals", labelAr: "موافقات الحوكمة", labelEn: "Governance Approvals", keywords: "approvals dual control موافقات حوكمة", category: "governance" },
+      { path: "/dashboard/audit-logs", labelAr: "سجل التدقيق الأمني", labelEn: "Security Audit Logs", keywords: "audit logs security سجل تدقيق", category: "governance" },
+      { path: "/dashboard/security", labelAr: "الأمان وسياسة MFA", labelEn: "Security & MFA Policy", keywords: "security mfa policy امان مصادقة اعدادات", category: "governance" },
+      { path: "/dashboard/profile", labelAr: "الملف الشخصي", labelEn: "My Profile", keywords: "profile account password ملف شخصي", category: "governance" },
+    ],
+    [],
+  );
+
   const results = useMemo(() => {
-    if (!query.trim()) return [] as SearchResultItem[];
+    const term = query.trim().toLowerCase();
+    if (!term) return allRoutes.slice(0, 7);
+    return allRoutes.filter(
+      (item) =>
+        item.labelAr.toLowerCase().includes(term) ||
+        item.labelEn.toLowerCase().includes(term) ||
+        item.path.toLowerCase().includes(term) ||
+        item.keywords.toLowerCase().includes(term),
+    );
+  }, [query, allRoutes]);
 
-    const term = query.toLowerCase();
-    const matches: SearchResultItem[] = [];
-
-    // 1. Search Companies
-    companies.forEach(c => {
-      const name = isAr ? c.name : c.nameEn;
-      const owner = isAr ? c.owner : c.ownerEn;
-      if (name.toLowerCase().includes(term) || owner.toLowerCase().includes(term) || c.email.toLowerCase().includes(term)) {
-        matches.push({
-          id: c.id,
-          title: name,
-          subtitle: `${t("owner")}: ${owner} · ${c.email}`,
-          category: "companies",
-          href: `/dashboard/companies/${c.id}`
-        });
-      }
-    });
-
-    // Enabled pages only.
-    const pages = [
-      { path: "/dashboard", label: t("dashboard"), labelEn: "Dashboard" },
-      { path: "/dashboard/companies", label: t("companies"), labelEn: "Companies" },
-      { path: "/dashboard/plans", label: t("plans"), labelEn: "Plans" },
-      { path: "/dashboard/subscriptions", label: t("subscriptions"), labelEn: "Subscriptions" },
-      { path: "/dashboard/users", label: t("adminUsers"), labelEn: "Admin Users" },
-      { path: "/dashboard/approvals", label: isAr ? "الموافقات" : "Approvals", labelEn: "Approvals" },
-      { path: "/dashboard/marketing", label: isAr ? "الموقع التسويقي" : "Marketing CMS", labelEn: "Marketing CMS" },
-      { path: "/dashboard/marketing/inquiries", label: isAr ? "طلبات التواصل" : "Contact Inquiries", labelEn: "Contact Inquiries" },
-      { path: "/dashboard/notifications", label: isAr ? "الإشعارات" : "Notifications", labelEn: "Notifications" },
-      { path: "/dashboard/audit-logs", label: t("auditLogs"), labelEn: "Audit Logs" },
-      { path: "/dashboard/security", label: isAr ? "الأمان" : "Security", labelEn: "Security" },
-      { path: "/dashboard/profile", label: t("profile"), labelEn: "Profile" }
-    ];
-
-    pages.forEach(p => {
-      const matchLabel = isAr ? p.label : p.labelEn;
-      if (matchLabel.toLowerCase().includes(term) || p.path.includes(term)) {
-        matches.push({
-          id: p.path,
-          title: matchLabel,
-          subtitle: p.path,
-          category: "pages",
-          href: p.path
-        });
-      }
-    });
-
-    return matches;
-  }, [query, companies, isAr, t]);
-
-  // Click outside listener to auto-close popup dropdown
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
@@ -111,120 +101,128 @@ function SearchInput() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handleSelect = (item: SearchResultItem) => {
+  const handleSelect = (item: QuickJumpItem) => {
     setQuery("");
     setShowResults(false);
-    router.push(item.href);
+    router.push(item.path);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!showResults || results.length === 0) return;
-
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setSelectedIndex(prev => (prev + 1) % results.length);
+      setSelectedIndex((prev) => (prev + 1) % results.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setSelectedIndex(prev => (prev - 1 + results.length) % results.length);
+      setSelectedIndex((prev) => (prev - 1 + results.length) % results.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (results[selectedIndex]) {
-        handleSelect(results[selectedIndex]);
-      }
+      if (results[selectedIndex]) handleSelect(results[selectedIndex]);
     } else if (e.key === "Escape") {
       setShowResults(false);
       inputRef.current?.blur();
     }
   };
 
-  const getCategoryIcon = (category: string) => {
-    if (category === "companies") return <Building2 className="w-4 h-4 text-emerald-500" />;
-    if (category === "invoices") return <FileText className="w-4 h-4 text-blue-500" />;
-    if (category === "tickets") return <Ticket className="w-4 h-4 text-red-500" />;
-    return <LayoutDashboard className="w-4 h-4 text-slate-500" />;
+  const categoryIcon = (category: QuickJumpItem["category"]) => {
+    switch (category) {
+      case "tenants":
+        return <Building2 className="w-4 h-4 text-[var(--primary)]" />;
+      case "billing":
+        return <Receipt className="w-4 h-4 text-emerald-700" />;
+      case "support":
+        return <LifeBuoy className="w-4 h-4 text-amber-700" />;
+      case "marketing":
+        return <Globe className="w-4 h-4 text-sky-700" />;
+      default:
+        return <Shield className="w-4 h-4 text-slate-600" />;
+    }
   };
 
   return (
-    <div 
+    <div
       ref={containerRef}
       className="relative hidden md:block flex-1 max-w-md"
       onKeyDown={handleKeyDown}
     >
-      <Search className="absolute top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" style={{ [dir === "rtl" ? "right" : "left"]: 14 }} />
+      <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 w-4 h-4 text-slate-400" />
       <input
         ref={inputRef}
         type="text"
-        placeholder={isAr ? "ابحث عن أي شيء (⌘K)..." : "Search everything (⌘K)..."}
+        aria-label={isAr ? "الانتقال السريع" : "Quick jump"}
+        placeholder={isAr ? "انتقال سريع للأقسام…" : "Quick jump to any section…"}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
           setShowResults(true);
         }}
         onFocus={() => setShowResults(true)}
-        className="w-full py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium text-slate-700 cursor-text"
-        style={{ paddingInlineStart: 40, paddingInlineEnd: 48 }}
+        className="w-full h-9 rounded-xl border border-slate-200 bg-slate-50/90 hover:bg-slate-50 focus:bg-white ps-10 pe-16 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/15 focus:border-[var(--primary)] transition-all"
       />
-      
+
       {query && (
-        <button 
-          onClick={() => {
-            setQuery("");
-          }}
-          className="absolute top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-slate-200 text-slate-400 cursor-pointer"
-          style={{ [dir === "rtl" ? "left" : "right"]: 36 }}
+        <button
+          type="button"
+          onClick={() => setQuery("")}
+          aria-label={isAr ? "مسح البحث" : "Clear search"}
+          className="absolute top-1/2 -translate-y-1/2 end-11 p-1 rounded-md hover:bg-slate-200 text-slate-400 hover:text-slate-700"
         >
-          <X className="w-3 h-3" />
+          <X className="w-3.5 h-3.5" />
         </button>
       )}
 
-      <span className="absolute top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-mono border border-slate-200 bg-white px-1.5 py-0.5 rounded-lg shadow-2xs select-none" style={{ [dir === "rtl" ? "left" : "right"]: 12 }}>
-        ⌘K
+      <span
+        aria-hidden="true"
+        dir="ltr"
+        className="pointer-events-none absolute top-1/2 -translate-y-1/2 end-2.5 text-[10px] text-slate-500 font-semibold border border-slate-200 bg-white px-1.5 py-0.5 rounded-md shadow-2xs select-none"
+      >
+        Ctrl K
       </span>
 
-      {/* Floating search results card */}
-      {showResults && query.trim() && (
-        <div 
-          className={cn(
-            "absolute top-12 z-55 w-full bg-white rounded-2xl border border-slate-100 shadow-xl overflow-hidden py-1 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[350px] overflow-y-auto"
-          )}
-        >
+      {showResults && (
+        <div className="absolute top-11 z-50 w-full bg-white rounded-2xl border border-slate-200/90 shadow-xl overflow-hidden py-1.5 max-h-[360px] overflow-y-auto">
           {results.length > 0 ? (
-            <div className="divide-y divide-slate-50">
+            <div className="divide-y divide-slate-100">
               {results.map((item, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => handleSelect(item)}
+                <button
+                  key={item.path}
+                  type="button"
+                  onMouseDown={() => handleSelect(item)}
                   className={cn(
-                    "p-3 flex items-center justify-between transition-colors cursor-pointer text-start",
-                    idx === selectedIndex ? "bg-slate-50 text-slate-900 font-medium" : "text-slate-700 hover:bg-slate-50/50"
+                    "w-full px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors text-start",
+                    idx === selectedIndex
+                      ? "bg-[var(--primary-soft)] text-slate-900"
+                      : "text-slate-700 hover:bg-slate-50",
                   )}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center border shrink-0">
-                      {getCategoryIcon(item.category)}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center shrink-0">
+                      {item.path === "/dashboard/reports" ? (
+                        <BarChart3 className="w-4 h-4 text-[var(--primary)]" />
+                      ) : item.path === "/dashboard" ? (
+                        <LayoutDashboard className="w-4 h-4 text-[var(--primary)]" />
+                      ) : (
+                        categoryIcon(item.category)
+                      )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold truncate">{item.title}</p>
-                      <p className="text-[10px] text-slate-450 truncate font-semibold mt-0.5">{item.subtitle}</p>
+                      <p className="text-xs font-bold text-slate-900 truncate">
+                        {isAr ? item.labelAr : item.labelEn}
+                      </p>
+                      <p dir="ltr" className="text-[11px] text-slate-500 font-mono truncate">
+                        {item.path}
+                      </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[9px] uppercase font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-md">
-                      {item.category === "companies" ? (isAr ? "شركة" : "Company") :
-                       item.category === "invoices" ? (isAr ? "فاتورة" : "Invoice") :
-                       item.category === "tickets" ? (isAr ? "تذكرة" : "Ticket") :
-                       (isAr ? "صفحة" : "Page")}
-                    </span>
-                    {idx === selectedIndex && (
-                      <CornerDownLeft className="w-3.5 h-3.5 text-slate-400" />
-                    )}
-                  </div>
-                </div>
+                  {idx === selectedIndex && (
+                    <CornerDownLeft className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                  )}
+                </button>
               ))}
             </div>
           ) : (
-            <div className="p-6 text-center text-xs text-slate-400 font-medium">
-              {isAr ? "لا توجد نتائج مطابقة لبحثك." : "No matching results found."}
+            <div className="p-6 text-center text-xs text-slate-500 font-medium">
+              {isAr ? "لا توجد صفحات مطابقة." : "No matching sections found."}
             </div>
           )}
         </div>
@@ -235,65 +233,92 @@ function SearchInput() {
 
 export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { t, locale, setLocale } = useLanguage();
+  const isAr = locale === "ar";
 
   const titles: Record<string, string> = {
     "/dashboard": t("dashboard"),
     "/dashboard/companies": t("companies"),
     "/dashboard/plans": t("plans"),
     "/dashboard/subscriptions": t("subscriptions"),
-    "/dashboard/payments": t("payments"),
-    "/dashboard/invoices": t("invoices"),
+    "/dashboard/billing/quotations": isAr ? "عروض أسعار الشركات" : "B2B Quotations",
+    "/dashboard/billing/invoices": isAr ? "فواتير الاشتراكات" : "Subscription Invoices",
     "/dashboard/users": t("adminUsers"),
-    "/dashboard/approvals": locale === "ar" ? "الموافقات" : "Approvals",
-    "/dashboard/roles": t("roles"),
-    "/dashboard/domains": t("domains"),
-    "/dashboard/reports": t("reports"),
-    "/dashboard/backups": t("backups"),
+    "/dashboard/approvals": isAr ? "الموافقات" : "Approvals",
+    "/dashboard/reports": isAr ? "التقارير والتحليلات" : "Reports & Analytics",
     "/dashboard/audit-logs": t("auditLogs"),
-    "/dashboard/security": locale === "ar" ? "الأمان وسياسة MFA" : "Security & MFA Policy",
-    "/dashboard/security/mfa": locale === "ar" ? "إعداد المصادقة الثنائية" : "MFA Setup",
-    "/dashboard/tickets": t("tickets"),
-    "/dashboard/marketing": locale === "ar" ? "استوديو الموقع التسويقي" : "Marketing CMS Studio",
-    "/dashboard/marketing/inquiries": locale === "ar" ? "صندوق طلبات التواصل والتجربة" : "Contact & Demo Inquiries",
-    "/dashboard/notifications": locale === "ar" ? "الإشعارات" : "Notifications",
-    "/dashboard/cms": t("cms"),
-    "/dashboard/branding": t("branding"),
-    "/dashboard/settings": t("settings"),
+    "/dashboard/security": isAr ? "الأمان وسياسة MFA" : "Security & MFA Policy",
+    "/dashboard/security/mfa": isAr ? "إعداد المصادقة الثنائية" : "MFA Setup",
+    "/dashboard/tickets": isAr ? "مركز الدعم الفني" : "Support Center",
+    "/dashboard/broadcasts": isAr ? "التعميمات والإعلانات" : "System Broadcasts",
+    "/dashboard/marketing": isAr ? "استوديو الموقع التسويقي" : "Marketing CMS Studio",
+    "/dashboard/marketing/inquiries": isAr ? "صندوق طلبات التواصل" : "Contact Inquiries",
+    "/dashboard/notifications": isAr ? "الإشعارات" : "Notifications",
     "/dashboard/profile": t("profile"),
   };
 
-  const title = titles[pathname] || t("dashboard");
+  const resolveTitle = (path: string): string => {
+    if (titles[path]) return titles[path];
+    const match = Object.keys(titles)
+      .filter((k) => k !== "/dashboard" && path.startsWith(`${k}/`))
+      .sort((a, b) => b.length - a.length)[0];
+    return match ? titles[match] : t("dashboard");
+  };
+
+  const title = resolveTitle(pathname || "/dashboard");
+  const isOverview = pathname === "/dashboard";
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-xl border-b border-slate-100 flex items-center justify-between px-4 sm:px-6 select-none print:hidden">
-      <div className="flex items-center gap-3 flex-1">
-        {/* Toggle Sidebar Button - Visible on both desktop & mobile */}
-        <button 
+    <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200/90 flex items-center justify-between gap-4 px-4 sm:px-6 select-none print:hidden">
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        <button
+          type="button"
           onClick={onOpenSidebar}
-          className="p-2 -ms-2 rounded-xl hover:bg-slate-100 text-slate-600 cursor-pointer active:scale-95 transition-all"
-          title={locale === "ar" ? "إخفاء/إظهار القائمة" : "Toggle Sidebar"}
+          aria-label={isAr ? "إخفاء أو إظهار القائمة" : "Toggle Sidebar"}
+          className="p-2 -ms-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors"
         >
-          <Menu className="w-5 h-5 text-slate-600" />
+          <Menu className="w-5 h-5" />
         </button>
 
-        <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">{title}</h1>
-        <Suspense fallback={<div className="w-full max-w-md h-10 bg-slate-50 rounded-xl animate-pulse" />}>
-          <SearchInput />
+        {/* Clean Breadcrumb (PageHeader owns the sole h1 on every screen) */}
+        <nav
+          aria-label={isAr ? "مسار الصفحة" : "Breadcrumb"}
+          className="flex items-center gap-2 text-sm min-w-0 truncate"
+        >
+          <button
+            type="button"
+            onClick={() => router.push("/dashboard")}
+            className={`font-medium truncate transition-colors ${
+              isOverview ? "font-bold text-slate-900" : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            {t("dashboard")}
+          </button>
+          {!isOverview && (
+            <>
+              <span aria-hidden="true" className="text-slate-300 shrink-0">
+                /
+              </span>
+              <span className="font-semibold text-[var(--primary)] truncate">{title}</span>
+            </>
+          )}
+        </nav>
+
+        <Suspense fallback={<div className="hidden md:block w-full max-w-md h-9 bg-slate-100 rounded-xl animate-pulse" />}>
+          <QuickJumpSearch />
         </Suspense>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3.5 relative">
-        {/* Language Switcher */}
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <button
           type="button"
-          onClick={() => setLocale(locale === "ar" ? "en" : "ar")}
-          className="px-2.5 sm:px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-[11px] sm:text-xs font-semibold rounded-xl transition-all text-slate-600 flex items-center gap-1.5 shadow-2xs hover:text-slate-800 cursor-pointer"
+          onClick={() => setLocale(isAr ? "en" : "ar")}
+          className="h-9 px-3 border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold rounded-xl transition-colors text-slate-700 shadow-2xs"
         >
-          <span>{locale === "ar" ? "English" : "العربية"}</span>
+          {isAr ? "English" : "العربية"}
         </button>
 
-        {/* Live Provider Notification Bell */}
         <ProviderNotificationBell />
       </div>
     </header>
