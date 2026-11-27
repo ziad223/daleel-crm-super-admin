@@ -25,14 +25,18 @@ import {
   Save,
   LifeBuoy,
   Receipt,
+  Lock,
+  CalendarPlus,
+  Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { FormField } from "@/components/ui/FormField";
+import { Modal } from "@/components/ui/Modal";
 
 type PlanOption = {
   id: string;
@@ -135,7 +139,8 @@ const LIMIT_LABELS: Record<string, { ar: string; en: string }> = {
 
 export default function CompanyDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const ar = useLanguage().locale === "ar";
+  const { locale } = useLanguage();
+  const ar = locale === "ar";
   const t = useCallback((arabic: string, english: string) => (ar ? arabic : english), [ar]);
   const BackIcon = ar ? ArrowRight : ArrowLeft;
 
@@ -178,6 +183,16 @@ export default function CompanyDetailPage() {
     agreed_price: "",
     clear_demo_data: true,
   });
+
+  // Demo Lock & Extend Modals State
+  const [isLockModalOpen, setIsLockModalOpen] = useState(false);
+  const [lockReason, setLockReason] = useState("");
+  const [isExtendModalOpen, setIsExtendModalOpen] = useState(false);
+  const [extendMode, setExtendMode] = useState<"days" | "date">("days");
+  const [extendDays, setExtendDays] = useState("7");
+  const [extendDate, setExtendDate] = useState("");
+  const [extendReactivate, setExtendReactivate] = useState(true);
+  const [extendReason, setExtendReason] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -265,8 +280,10 @@ export default function CompanyDetailPage() {
       toast.success(ok);
       await load();
     } catch (caught) {
-      const err = caught as ApiError;
-      const msg = err.message || t("تعذر تحديث اشتراك الشركة.", "Unable to update subscription.");
+      const msg = formatProviderError(caught, locale, {
+        ar: "تعذر تحديث اشتراك الشركة.",
+        en: "Unable to update subscription.",
+      });
       setError(msg);
       toast.error(msg);
     } finally {
@@ -294,8 +311,10 @@ export default function CompanyDetailPage() {
       toast.success(ok);
       await load();
     } catch (caught) {
-      const err = caught as ApiError;
-      const msg = err.message || t("تعذر تحديث المزايا.", "Unable to update feature flags.");
+      const msg = formatProviderError(caught, locale, {
+        ar: "تعذر تحديث المزايا.",
+        en: "Unable to update feature flags.",
+      });
       setError(msg);
       toast.error(msg);
     } finally {
@@ -332,8 +351,10 @@ export default function CompanyDetailPage() {
       toast.success(ok);
       await load();
     } catch (caught) {
-      const err = caught as ApiError;
-      const msg = err.message || t("تعذر تحديث الحدود.", "Unable to update limits.");
+      const msg = formatProviderError(caught, locale, {
+        ar: "تعذر تحديث الحدود.",
+        en: "Unable to update limits.",
+      });
       setError(msg);
       toast.error(msg);
     } finally {
@@ -363,8 +384,84 @@ export default function CompanyDetailPage() {
       toast.success(t("تمت إعادة ضبط وتوليد بيانات الديمو بنجاح.", "Demo sandbox data reset & re-seeded."));
       await load();
     } catch (caught) {
-      const err = caught as ApiError;
-      toast.error(err.message || t("تعذر إعادة ضبط الديمو.", "Unable to reset demo sandbox."));
+      toast.error(
+        formatProviderError(caught, locale, {
+          ar: "تعذر إعادة ضبط الديمو.",
+          en: "Unable to reset demo sandbox.",
+        }),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLockDemo(event: FormEvent) {
+    event.preventDefault();
+    if (!data?.company.is_demo || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await providerSend(`/api/v1/provider/companies/${id}/demo/lock`, "POST", {
+        reason: lockReason.trim() || null,
+      });
+      const ok = t(
+        "تم قفل البيئة التجريبية وإنهاء جميع الجلسات النشطة فورًا.",
+        "Demo sandbox locked and all active sessions revoked immediately.",
+      );
+      setIsLockModalOpen(false);
+      setLockReason("");
+      setMessage(ok);
+      toast.success(ok);
+      await load();
+    } catch (caught) {
+      const msg = formatProviderError(caught, locale, {
+        ar: "تعذر قفل البيئة التجريبية.",
+        en: "Unable to lock demo sandbox.",
+      });
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleExtendDemo(event: FormEvent) {
+    event.preventDefault();
+    if (!data?.company.is_demo || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const payload =
+        extendMode === "date"
+          ? {
+              expires_at: extendDate,
+              reactivate: extendReactivate,
+              reason: extendReason.trim() || null,
+            }
+          : {
+              add_days: Math.max(1, Math.min(90, Number.parseInt(extendDays || "7", 10) || 7)),
+              reactivate: extendReactivate,
+              reason: extendReason.trim() || null,
+            };
+      await providerSend(`/api/v1/provider/companies/${id}/demo/extend`, "POST", payload);
+      const ok = t(
+        "تم تمديد صلاحية البيئة التجريبية وتحديث حالتها بنجاح.",
+        "Demo sandbox expiry extended and workspace state updated.",
+      );
+      setIsExtendModalOpen(false);
+      setExtendReason("");
+      setMessage(ok);
+      toast.success(ok);
+      await load();
+    } catch (caught) {
+      const msg = formatProviderError(caught, locale, {
+        ar: "تعذر تمديد صلاحية البيئة التجريبية.",
+        en: "Unable to extend demo sandbox.",
+      });
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -390,8 +487,12 @@ export default function CompanyDetailPage() {
       setActiveTab("radar");
       await load();
     } catch (caught) {
-      const err = caught as ApiError;
-      toast.error(err.message || t("تعذر تحويل الحساب.", "Unable to convert demo company."));
+      toast.error(
+        formatProviderError(caught, locale, {
+          ar: "تعذر تحويل الحساب.",
+          en: "Unable to convert demo company.",
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -420,6 +521,15 @@ export default function CompanyDetailPage() {
 
   const { company, subscription, features, limits, usage, health } = data;
   const hostUrl = company.hostname ? `https://${company.hostname}` : null;
+  const demoRemainingMs = company.demo_expires_at
+    ? new Date(company.demo_expires_at).getTime() - Date.now()
+    : null;
+  const isDemoExpired = Boolean(company.is_demo && demoRemainingMs !== null && demoRemainingMs <= 0);
+  const isDemoLockedOrExpired = Boolean(
+    company.is_demo && (company.status === "SUSPENDED" || isDemoExpired),
+  );
+  const demoDaysLeft =
+    demoRemainingMs !== null && demoRemainingMs > 0 ? Math.ceil(demoRemainingMs / 86_400_000) : 0;
 
   return (
     <section className="space-y-6">
@@ -436,7 +546,7 @@ export default function CompanyDetailPage() {
         icon={<Building2 className="h-5 w-5" />}
         title={company.display_name}
         badge={
-          <div className="inline-flex items-center gap-2">
+          <div className="inline-flex flex-wrap items-center gap-2">
             <StatusBadge status={company.status} dot />
             {company.is_demo && (
               <StatusBadge
@@ -444,6 +554,21 @@ export default function CompanyDetailPage() {
                 label={t(`بيئة ديمو (${company.demo_template ?? "general"})`, `Demo Sandbox (${company.demo_template ?? "general"})`)}
               />
             )}
+            {company.is_demo && (isDemoLockedOrExpired ? (
+              <StatusBadge
+                variant="danger"
+                label={company.status === "SUSPENDED" ? t("مقفلة / موقوفة", "Locked / Suspended") : t("منتهية الصلاحية", "Expired")}
+              />
+            ) : company.demo_expires_at ? (
+              <StatusBadge
+                variant={demoDaysLeft <= 2 ? "warning" : "info"}
+                label={
+                  demoDaysLeft <= 1
+                    ? t("تنتهي خلال 24 ساعة", "< 1d left")
+                    : t(`متبقي ${demoDaysLeft} يوم`, `${demoDaysLeft}d left`)
+                }
+              />
+            ) : null)}
           </div>
         }
         subtitle={
@@ -479,21 +604,82 @@ export default function CompanyDetailPage() {
 
       {/* Demo Sandbox Quick Bar */}
       {company.is_demo && (
-        <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div
+          className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            isDemoLockedOrExpired
+              ? "border-rose-200 bg-rose-50/75"
+              : "border-violet-200 bg-violet-50/70"
+          }`}
+        >
           <div className="flex items-start gap-3 text-start">
-            <FlaskConical className="w-5 h-5 text-violet-700 shrink-0 mt-0.5" />
+            {isDemoLockedOrExpired ? (
+              <Lock className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
+            ) : (
+              <FlaskConical className="w-5 h-5 text-violet-700 shrink-0 mt-0.5" />
+            )}
             <div>
-              <h3 className="text-sm font-bold text-violet-950">
-                {t("بيئة ديمو تفاعلية نشطة", "Interactive Demo Sandbox Environment")}
+              <h3 className={`text-sm font-bold ${isDemoLockedOrExpired ? "text-rose-950" : "text-violet-950"}`}>
+                {company.status === "SUSPENDED"
+                  ? t("بيئة ديمو مقفلة / موقوفة — الدخول محجوب فورًا", "Demo Sandbox Locked / Suspended — Access Blocked")
+                  : isDemoExpired
+                    ? t("انتهت صلاحية بيئة الديمو — الدخول محجوب تلقائيًا", "Demo Sandbox Expired — Access Blocked Automatically")
+                    : t("بيئة ديمو تفاعلية نشطة", "Interactive Demo Sandbox Environment")}
               </h3>
-              <p className="text-xs text-violet-800 mt-0.5">
-                {company.demo_expires_at
-                  ? `${t("تنتهي الصلاحية في:", "Expires on:")} ${new Date(company.demo_expires_at).toLocaleDateString(ar ? "ar-SA" : "en-US")}`
-                  : t("مساحة تجريبية معزولة عن مؤشرات الإيرادات", "Excluded from paid MRR metrics")}
+              <p className={`text-xs mt-0.5 flex flex-wrap items-center gap-2 ${isDemoLockedOrExpired ? "text-rose-800" : "text-violet-800"}`}>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  {company.demo_expires_at
+                    ? `${t("تاريخ الانتهاء:", "Expires on:")} ${new Date(company.demo_expires_at).toLocaleDateString(ar ? "ar-SA" : "en-US")}`
+                    : t("مساحة تجريبية معزولة عن مؤشرات الإيرادات", "Excluded from paid MRR metrics")}
+                </span>
+                {company.demo_expires_at && !isDemoExpired && company.status === "ACTIVE" && (
+                  <span className="font-bold">
+                    •{" "}
+                    {demoDaysLeft <= 1
+                      ? t("أقل من 24 ساعة متبقية", "Less than 24h left")
+                      : t(`متبقي ${demoDaysLeft} يوم`, `${demoDaysLeft} day(s) left`)}
+                  </span>
+                )}
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {company.status !== "ARCHIVED" && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setExtendMode("days");
+                  setExtendDays("7");
+                  setExtendDate(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
+                  setExtendReactivate(true);
+                  setExtendReason("");
+                  setIsExtendModalOpen(true);
+                }}
+                className="btn-outline btn-sm bg-white"
+              >
+                <CalendarPlus className="w-3.5 h-3.5 text-emerald-700" />
+                <span>
+                  {isDemoLockedOrExpired
+                    ? t("تمديد وإعادة فتح الديمو", "Extend & Reopen Demo")
+                    : t("تمديد المدة", "Extend Demo")}
+                </span>
+              </button>
+            )}
+            {company.status !== "SUSPENDED" && company.status !== "ARCHIVED" && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setLockReason("");
+                  setIsLockModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>{t("قفل وإيقاف الديمو فورًا", "Lock Demo Now")}</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
@@ -1204,6 +1390,189 @@ export default function CompanyDetailPage() {
           </div>
         </form>
       )}
+
+      {/* Lock Demo Immediately Modal */}
+      <Modal
+        isOpen={isLockModalOpen}
+        onClose={() => !busy && setIsLockModalOpen(false)}
+        title={t("قفل وإيقاف البيئة التجريبية فورًا", "Lock Demo Sandbox Immediately")}
+        maxWidth="md"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setIsLockModalOpen(false)}
+              className="btn-outline btn-sm"
+            >
+              {t("إلغاء", "Cancel")}
+            </button>
+            <button
+              type="submit"
+              form="lock-demo-form"
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>{busy ? t("جارٍ القفل…", "Locking…") : t("تأكيد القفل وإنهاء الجلسات", "Confirm Lock & Revoke Sessions")}</span>
+            </button>
+          </>
+        }
+      >
+        <form id="lock-demo-form" onSubmit={(e) => void handleLockDemo(e)} className="space-y-4">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs leading-relaxed text-rose-900">
+            <p className="font-bold mb-1">
+              {t(`سيتم إيقاف "${company.display_name}" فورًا`, `"${company.display_name}" will be locked immediately`)}
+            </p>
+            <p>
+              {t(
+                "سيتم تعليق حساب الديمو، إنهاء جميع الجلسات المفتوحة للموظفين فورًا، ومنع تسجيل الدخول حتى يتم التمديد أو التحويل لاشتراك مدفوع. جميع بيانات الديمو محفوظة ولن تُحذف.",
+                "This suspends the demo tenant, revokes all active staff sessions immediately, and blocks sign-in until extended or converted to a paid plan. All data is safely preserved.",
+              )}
+            </p>
+          </div>
+
+          <FormField label={t("سبب القفل (اختياري لسجل التدقيق)", "Audit Reason (Optional)")} htmlFor="lock-demo-reason">
+            <input
+              id="lock-demo-reason"
+              maxLength={500}
+              className="input"
+              value={lockReason}
+              onChange={(e) => setLockReason(e.target.value)}
+              placeholder={t("مثال: انتهت جلسة العرض التجريبي مع العميل", "e.g. Prospect evaluation session completed")}
+            />
+          </FormField>
+        </form>
+      </Modal>
+
+      {/* Extend / Reopen Demo Modal */}
+      <Modal
+        isOpen={isExtendModalOpen}
+        onClose={() => !busy && setIsExtendModalOpen(false)}
+        title={t("تمديد / إعادة فتح البيئة التجريبية", "Extend / Reopen Demo Sandbox")}
+        maxWidth="md"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setIsExtendModalOpen(false)}
+              className="btn-outline btn-sm"
+            >
+              {t("إلغاء", "Cancel")}
+            </button>
+            <button
+              type="submit"
+              form="extend-demo-form"
+              disabled={busy || (extendMode === "date" && !extendDate)}
+              className="btn-primary btn-sm"
+            >
+              <CalendarPlus className="w-3.5 h-3.5" />
+              <span>{busy ? t("جارٍ التحديث…", "Updating…") : t("تأكيد التمديد", "Confirm Extension")}</span>
+            </button>
+          </>
+        }
+      >
+        <form id="extend-demo-form" onSubmit={(e) => void handleExtendDemo(e)} className="space-y-4">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setExtendMode("days")}
+              className={`flex-1 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer ${
+                extendMode === "days"
+                  ? "border-[var(--primary)] bg-blue-50 text-[var(--primary)]"
+                  : "border-slate-200 bg-white text-slate-600"
+              }`}
+            >
+              {t("إضافة عدد أيام", "Add Days")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setExtendMode("date")}
+              className={`flex-1 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer ${
+                extendMode === "date"
+                  ? "border-[var(--primary)] bg-blue-50 text-[var(--primary)]"
+                  : "border-slate-200 bg-white text-slate-600"
+              }`}
+            >
+              {t("تحديد تاريخ انتهاء مخصص", "Pick Custom Date")}
+            </button>
+          </div>
+
+          {extendMode === "days" ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-4 gap-2">
+                {["3", "7", "14", "30"].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setExtendDays(d)}
+                    className={`rounded-xl border py-2 text-xs font-bold cursor-pointer ${
+                      extendDays === d
+                        ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    +{d} {t("أيام", "d")}
+                  </button>
+                ))}
+              </div>
+              <FormField label={t("عدد الأيام (1 إلى 90)", "Days to Add (1–90)")} htmlFor="extend-days-input">
+                <input
+                  id="extend-days-input"
+                  type="number"
+                  min={1}
+                  max={90}
+                  dir="ltr"
+                  className="input font-mono"
+                  value={extendDays}
+                  onChange={(e) => setExtendDays(e.target.value)}
+                  required
+                />
+              </FormField>
+            </div>
+          ) : (
+            <FormField label={t("تاريخ الانتهاء الجديد (UTC)", "New Expiry Date (UTC)")} htmlFor="extend-date-input" required>
+              <input
+                id="extend-date-input"
+                type="date"
+                dir="ltr"
+                min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}
+                className="input font-mono"
+                value={extendDate}
+                onChange={(e) => setExtendDate(e.target.value)}
+                required
+              />
+            </FormField>
+          )}
+
+          <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold text-slate-800 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={extendReactivate}
+              onChange={(e) => setExtendReactivate(e.target.checked)}
+              className="rounded border-slate-300"
+            />
+            <span>
+              {t(
+                "إعادة تفعيل الحساب والاشتراك تلقائيًا إذا كان موقوفًا أو منتهيًا",
+                "Automatically reactivate tenant & trial subscription if currently suspended or expired",
+              )}
+            </span>
+          </label>
+
+          <FormField label={t("سبب التمديد (اختياري)", "Reason (Optional)")} htmlFor="extend-demo-reason">
+            <input
+              id="extend-demo-reason"
+              maxLength={500}
+              className="input"
+              value={extendReason}
+              onChange={(e) => setExtendReason(e.target.value)}
+              placeholder={t("مثال: تمديد أسبوع إضافي بناءً على طلب فريق المبيعات", "e.g. Extended 7 days per sales review")}
+            />
+          </FormField>
+        </form>
+      </Modal>
     </section>
   );
 }

@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
 import { enumLabel } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
@@ -171,12 +171,16 @@ export default function MarketingInquiriesPage() {
         setSummary(res.meta.summary);
       }
     } catch (err) {
-      const apiErr = err as ApiError;
-      toast.error(apiErr?.message || (isAr ? "تعذر تحميل طلبات التواصل" : "Failed to load inquiries"));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر تحميل طلبات التواصل",
+          en: "Failed to load inquiries",
+        }),
+      );
     } finally {
       setLoading(false);
     }
-  }, [isAr, search, statusFilter, typeFilter]);
+  }, [locale, search, statusFilter, typeFilter]);
 
   useEffect(() => {
     void fetchInquiries();
@@ -220,15 +224,19 @@ export default function MarketingInquiriesPage() {
         "PATCH",
         {
           status: editStatus,
-          provider_notes: editNotes,
+          provider_notes: editNotes.trim() === "" ? null : editNotes.trim(),
         },
       );
       setSelected(res.data);
       toast.success(isAr ? "تم تحديث حالة وملاحظات الطلب" : "Inquiry updated");
       await fetchInquiries();
     } catch (err) {
-      const apiErr = err as ApiError;
-      toast.error(apiErr?.message || (isAr ? "فشل تحديث الطلب" : "Failed to update inquiry"));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "فشل تحديث الطلب",
+          en: "Failed to update inquiry",
+        }),
+      );
     } finally {
       setSavingDetail(false);
     }
@@ -255,8 +263,12 @@ export default function MarketingInquiriesPage() {
       toast.success(isAr ? "تم إنشاء البيئة التجريبية بنجاح!" : "Demo workspace provisioned successfully!");
       await fetchInquiries();
     } catch (err) {
-      const apiErr = err as ApiError;
-      toast.error(apiErr?.message || (isAr ? "فشل إنشاء البيئة التجريبية" : "Failed to launch demo"));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "فشل إنشاء البيئة التجريبية",
+          en: "Failed to launch demo",
+        }),
+      );
     } finally {
       setConvertingDemo(false);
     }
@@ -283,8 +295,12 @@ export default function MarketingInquiriesPage() {
       );
       await fetchInquiries();
     } catch (err) {
-      const apiErr = err as ApiError;
-      toast.error(apiErr?.message || (isAr ? "فشل إنشاء عرض السعر" : "Failed to create quotation"));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "فشل إنشاء عرض السعر",
+          en: "Failed to create quotation",
+        }),
+      );
     } finally {
       setConvertingQuote(false);
     }
@@ -650,32 +666,55 @@ export default function MarketingInquiriesPage() {
 
               {/* One-Click Conversion Actions */}
               <div className="flex flex-wrap gap-2.5 border-t border-b border-slate-100 py-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowDemoForm((v) => !v);
-                    setShowQuoteForm(false);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
-                >
-                  <Rocket className="h-4 w-4" />
-                  {isAr ? "إنشاء بيئة تجريبية / ديمو فوراً" : "Launch Demo / Trial"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowQuoteForm((v) => !v);
-                    setShowDemoForm(false);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
-                >
-                  <FileText className="h-4 w-4" />
-                  {isAr ? "إنشاء عرض سعر B2B" : "Create B2B Quotation"}
-                </button>
+                {selected.converted_tenant_id ? (
+                  <Link
+                    href={`/dashboard/companies/${selected.converted_tenant_id}`}
+                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition-colors"
+                  >
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    <span>{isAr ? "تم إنشاء الديمو — فتح الشركة" : "Demo Created — Open Company"}</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDemoForm((v) => !v);
+                      setShowQuoteForm(false);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                  >
+                    <Rocket className="h-4 w-4" />
+                    {isAr ? "إنشاء بيئة تجريبية / ديمو فوراً" : "Launch Demo / Trial"}
+                  </button>
+                )}
+
+                {selected.converted_quotation_id ? (
+                  <Link
+                    href={`/dashboard/billing/quotations/${selected.converted_quotation_id}`}
+                    className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-800 hover:bg-blue-100 transition-colors"
+                  >
+                    <CheckCircle2 className="h-4 w-4 text-blue-600" />
+                    <span>{isAr ? "تم إنشاء عرض السعر — فتح العرض" : "Quotation Created — Open Quote"}</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowQuoteForm((v) => !v);
+                      setShowDemoForm(false);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
+                  >
+                    <FileText className="h-4 w-4" />
+                    {isAr ? "إنشاء عرض سعر B2B" : "Create B2B Quotation"}
+                  </button>
+                )}
               </div>
 
               {/* Inline Demo Launch Form */}
-              {showDemoForm && (
+              {showDemoForm && !selected.converted_tenant_id && (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
                   <h4 className="text-xs font-bold text-emerald-900">
                     {isAr ? "إعدادات البيئة التجريبية الفورية" : "Quick Demo Provisioning Options"}
@@ -765,7 +804,7 @@ export default function MarketingInquiriesPage() {
               )}
 
               {/* Inline Quotation Conversion Form */}
-              {showQuoteForm && (
+              {showQuoteForm && !selected.converted_quotation_id && (
                 <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
                   <h4 className="text-xs font-bold text-blue-900">
                     {isAr ? "تحويل الطلب إلى عرض سعر B2B" : "Generate B2B Quotation from Inquiry"}

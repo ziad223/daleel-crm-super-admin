@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { FormField } from "@/components/ui/FormField";
 import { Modal } from "@/components/ui/Modal";
@@ -95,11 +95,16 @@ export default function ProviderQuotationDetailPage() {
       setConvertTenantId(qRes.data.tenant_id ?? cRes.data?.[0]?.id ?? "");
       setDueDate(new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
     } catch (err) {
-      toast.error((err as ApiError).message || t("تعذر تحميل العرض.", "Failed to load quotation."));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر تحميل العرض.",
+          en: "Failed to load quotation.",
+        }),
+      );
     } finally {
       setLoading(false);
     }
-  }, [params.id, t]);
+  }, [params.id, locale]);
 
   useEffect(() => {
     void load();
@@ -117,7 +122,12 @@ export default function ProviderQuotationDetailPage() {
       setQuote(res.data);
       toast.success(t("تم تحديث حالة عرض السعر.", "Quotation status updated."));
     } catch (err) {
-      toast.error((err as ApiError).message || t("تعذر تحديث الحالة.", "Failed to update status."));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر تحديث الحالة.",
+          en: "Failed to update status.",
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -149,7 +159,12 @@ export default function ProviderQuotationDetailPage() {
       setIsConvertOpen(false);
       router.push(`/dashboard/billing/invoices/${res.data.id}`);
     } catch (err) {
-      toast.error((err as ApiError).message || t("تعذر تحويل العرض.", "Conversion failed."));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر تحويل العرض.",
+          en: "Conversion failed.",
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -202,6 +217,15 @@ export default function ProviderQuotationDetailPage() {
               <Receipt className="w-3.5 h-3.5" />
               <span>{t("فتح الفاتورة المرتبطة", "Open Converted Invoice")}</span>
             </Link>
+          ) : quote.status === "REJECTED" || quote.status === "EXPIRED" ? (
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-500">
+              <XCircle className="w-3.5 h-3.5 text-slate-400" />
+              <span>
+                {quote.status === "REJECTED"
+                  ? t("العرض مرفوض — التحويل غير متاح", "Rejected — Conversion Unavailable")
+                  : t("العرض منتهي — التحويل غير متاح", "Expired — Conversion Unavailable")}
+              </span>
+            </span>
           ) : (
             <button type="button" onClick={() => setIsConvertOpen(true)} className="btn-primary btn-sm">
               <Rocket className="w-3.5 h-3.5" />

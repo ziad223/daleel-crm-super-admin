@@ -109,3 +109,132 @@ async function errorFrom(response: Response): Promise<ApiError> {
     fields,
   };
 }
+
+export function formatProviderError(
+  error: unknown,
+  locale: string,
+  fallback?: { ar: string; en: string },
+): string {
+  const isAr = locale === "ar";
+  const defaultMsg = isAr
+    ? (fallback?.ar ?? "تعذر تنفيذ العملية. يرجى المحاولة مرة أخرى.")
+    : (fallback?.en ?? "Unable to complete the request. Please try again.");
+
+  const apiErr =
+    error && typeof error === "object" && "status" in error
+      ? (error as Partial<ApiError>)
+      : null;
+
+  const status = typeof apiErr?.status === "number" ? apiErr.status : 0;
+  const code = typeof apiErr?.code === "string" ? apiErr.code.toUpperCase() : "";
+  const rawMessage =
+    typeof apiErr?.message === "string"
+      ? apiErr.message.trim()
+      : error instanceof Error
+        ? error.message.trim()
+        : "";
+  const lower = rawMessage.toLowerCase();
+
+  if (code === "PROVIDER_STEP_UP_REQUIRED") {
+    return isAr
+      ? "تتطلب هذه العملية تأكيد التحقق الأمني الإضافي (Step-Up) قبل المتابعة."
+      : "This action requires fresh security step-up verification before continuing.";
+  }
+
+  if (status === 401 || code === "AUTH_UNAUTHENTICATED" || code === "PROVIDER_UNAUTHENTICATED") {
+    return isAr
+      ? "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مجددًا."
+      : "Your session has expired. Please sign in again.";
+  }
+
+  if (status === 403 || code === "PERMISSION_DENIED" || code === "PROVIDER_ACCESS_DENIED") {
+    return isAr
+      ? "ليست لديك الصلاحية اللازمة لتنفيذ هذا الإجراء."
+      : "You do not have permission to perform this action.";
+  }
+
+  if (status === 419 || code === "CSRF" || code === "AUTH_CSRF_INVALID") {
+    return isAr
+      ? "انتهت صلاحية رمز الحماية (CSRF). حدّث الصفحة وأعد المحاولة."
+      : "Security token expired (CSRF). Please refresh the page and try again.";
+  }
+
+  if (status === 429 || code === "RATE_LIMITED") {
+    return isAr
+      ? "عدد الطلبات كبير جدًا في وقت قصير. يرجى الانتظار قليلًا والمحاولة مجددًا."
+      : "Too many requests in a short time. Please wait a moment and try again.";
+  }
+
+  if (lower.includes("already been converted to a demo")) {
+    return isAr
+      ? "تم تحويل هذا الاستفسار بالفعل إلى بيئة تجريبية مسبقًا."
+      : "This inquiry has already been converted to a demo workspace.";
+  }
+
+  if (lower.includes("already been converted to a b2b quotation")) {
+    return isAr
+      ? "تم تحويل هذا الاستفسار بالفعل إلى عرض سعر B2B مسبقًا."
+      : "This inquiry has already been converted to a B2B quotation.";
+  }
+
+  if (lower.includes("already been converted to an invoice")) {
+    return isAr
+      ? "تم تحويل عرض السعر هذا بالفعل إلى فاتورة."
+      : "This quotation has already been converted to an invoice.";
+  }
+
+  if (lower.includes("cannot convert a rejected")) {
+    return isAr
+      ? "لا يمكن تحويل عرض سعر مرفوض إلى فاتورة."
+      : "Cannot convert a rejected quotation into an invoice.";
+  }
+
+  if (lower.includes("cannot convert a expired") || lower.includes("cannot convert an expired")) {
+    return isAr
+      ? "لا يمكن تحويل عرض سعر منتهي الصلاحية إلى فاتورة."
+      : "Cannot convert an expired quotation into an invoice.";
+  }
+
+  if (lower.includes("only interactive demo sandbox")) {
+    return isAr
+      ? "هذا الإجراء متاح فقط لبيئات الديمو التجريبية."
+      : "This action is only available for interactive demo sandbox workspaces.";
+  }
+
+  if (lower.includes("cannot lock an archived")) {
+    return isAr
+      ? "لا يمكن قفل شركة مؤرشفة."
+      : "Cannot lock an archived company.";
+  }
+
+  if (lower.includes("must be in the future")) {
+    return isAr
+      ? "يجب أن يكون تاريخ انتهاء الديمو في المستقبل."
+      : "Demo expiry date must be in the future.";
+  }
+
+  if (status === 409 || code === "CONFLICT" || code === "PROVIDER_REVISION_CONFLICT") {
+    return isAr
+      ? "تعارض الإجراء مع الحالة الحالية للسجل. حدّث الصفحة وتحقق من أحدث حالة."
+      : rawMessage || "This action conflicts with the current record state. Refresh and try again.";
+  }
+
+  if (status === 422 || code === "VALIDATION_FAILED") {
+    const firstField = apiErr?.fields ? Object.values(apiErr.fields).flat()[0] : undefined;
+    if (firstField && !isAr) return firstField;
+    if (isAr) {
+      return firstField
+        ? `يرجى التحقق من البيانات المدخلة (${firstField}).`
+        : "يرجى التحقق من صحة البيانات المدخلة وإعادة المحاولة.";
+    }
+    return rawMessage || "Please check the submitted fields and try again.";
+  }
+
+  if (status >= 500 || code === "INTERNAL_ERROR") {
+    return isAr
+      ? "حدث خطأ غير متوقع في الخادم. يرجى المحاولة لاحقًا."
+      : "An unexpected server error occurred. Please try again later.";
+  }
+
+  return !isAr && rawMessage ? rawMessage : defaultMsg;
+}

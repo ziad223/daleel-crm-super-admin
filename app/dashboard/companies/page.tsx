@@ -30,7 +30,41 @@ type Company = {
   subscription_status: string | null;
   is_demo?: boolean;
   demo_template?: string | null;
+  demo_expires_at?: string | null;
 };
+
+function demoExpiryBadge(
+  company: Company,
+  ar: boolean,
+): { variant: "danger" | "warning" | "info"; label: string } | null {
+  if (!company.is_demo) return null;
+  if (company.status === "SUSPENDED") {
+    return { variant: "danger", label: ar ? "موقوف / مغلق" : "Locked" };
+  }
+  if (!company.demo_expires_at) return null;
+  const ms = new Date(company.demo_expires_at).getTime() - Date.now();
+  if (Number.isNaN(ms)) return null;
+  if (ms <= 0) {
+    return { variant: "danger", label: ar ? "منتهي" : "Expired" };
+  }
+  const days = Math.ceil(ms / 86_400_000);
+  if (days <= 2) {
+    return {
+      variant: "warning",
+      label: ar
+        ? days <= 1
+          ? "ينتهي خلال 24 ساعة"
+          : `متبقي ${days} يوم`
+        : days <= 1
+          ? "< 1d left"
+          : `${days}d left`,
+    };
+  }
+  return {
+    variant: "info",
+    label: ar ? `متبقي ${days} يوم` : `${days}d left`,
+  };
+}
 
 function companyStatusLabel(status: string, ar: boolean): string {
   if (status === "ACTIVE") return ar ? "نشطة" : "Active";
@@ -200,7 +234,9 @@ export default function CompaniesPage() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((company) => (
+              {visible.map((company) => {
+                const demoBadge = demoExpiryBadge(company, ar);
+                return (
                 <tr key={company.id}>
                   <td>
                     <Link
@@ -217,12 +253,18 @@ export default function CompaniesPage() {
                         {company.display_name.trim().charAt(0).toUpperCase() || "C"}
                       </div>
                       <div className="text-start">
-                        <div className="font-bold text-slate-900 group-hover:text-[var(--primary)] transition-colors flex items-center gap-2">
+                        <div className="font-bold text-slate-900 group-hover:text-[var(--primary)] transition-colors flex flex-wrap items-center gap-1.5">
                           <span>{company.display_name}</span>
                           {company.is_demo && (
                             <StatusBadge
                               variant="info"
                               label={ar ? "ديمو" : "Demo"}
+                            />
+                          )}
+                          {demoBadge && (
+                            <StatusBadge
+                              variant={demoBadge.variant}
+                              label={demoBadge.label}
                             />
                           )}
                         </div>
@@ -260,7 +302,8 @@ export default function CompaniesPage() {
                     <CompanyRowActions company={company} isAr={ar} onChanged={load} />
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}
