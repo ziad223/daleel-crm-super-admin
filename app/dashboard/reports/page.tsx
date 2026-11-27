@@ -1,5 +1,746 @@
-﻿import DeferredV2Page from "@/components/DeferredV2Page";
+"use client";
 
-export default function Page() {
-  return <DeferredV2Page />;
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BarChart3,
+  Download,
+  Printer,
+  RefreshCw,
+  AlertCircle,
+  Coins,
+  Building2,
+  ShieldCheck,
+  LifeBuoy,
+  Clock,
+  ChevronDown,
+  TrendingUp,
+  Layers,
+  CalendarClock,
+} from "lucide-react";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StatCard } from "@/components/ui/StatCard";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { providerGet, type ApiError } from "@/lib/provider-api";
+
+type ProviderReportPayload = {
+  period: {
+    date_from: string;
+    date_to: string;
+    generated_at: string;
+  };
+  kpis: {
+    paid_mrr: string;
+    paid_arr: string;
+    billed_in_period: string;
+    collected_in_period: string;
+    outstanding_invoices_total: string;
+    active_paid_companies: number;
+    trial_companies: number;
+    grace_companies: number;
+    demo_sandboxes: number;
+    new_companies_in_period: number;
+    currency_code: string;
+  };
+  monthly_billing: Array<{
+    month: string;
+    billed_total: string;
+    collected_total: string;
+    new_paid_tenants: number;
+  }>;
+  plan_distribution: Array<{
+    plan_id: string;
+    code: string;
+    name: string;
+    active_tenants: number;
+    mrr_contribution: string;
+    share_percent: number;
+  }>;
+  subscription_health: {
+    by_status: Record<string, number>;
+    expiring_7d: number;
+    expiring_30d: number;
+  };
+  support_sla: {
+    total_in_period: number;
+    open_count: number;
+    in_progress_count: number;
+    waiting_customer_count: number;
+    resolved_count: number;
+    closed_count: number;
+    urgent_open_count: number;
+    avg_first_response_hours: number;
+    avg_resolution_hours: number;
+    by_category: Array<{
+      category: string;
+      total: number;
+      open: number;
+      resolved: number;
+    }>;
+  };
+};
+
+type DatePreset = "7d" | "30d" | "90d" | "ytd" | "custom";
+type ProviderExportDataset = "revenue" | "plans" | "subscriptions" | "support_sla";
+
+function toIsoDate(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+function presetRange(preset: Exclude<DatePreset, "custom">): { from: string; to: string } {
+  const now = new Date();
+  const to = toIsoDate(now);
+  if (preset === "ytd") {
+    return { from: `${now.getUTCFullYear()}-01-01`, to };
+  }
+  const days = preset === "7d" ? 6 : preset === "90d" ? 89 : 29;
+  return { from: toIsoDate(new Date(now.getTime() - days * 86_400_000)), to };
+}
+
+function fmtMoney(val: string | number, currency: string): string {
+  const n = typeof val === "number" ? val : Number.parseFloat(val || "0");
+  return `${(Number.isFinite(n) ? n : 0).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} ${currency}`;
+}
+
+export default function SuperAdminReportsPage() {
+  const { locale } = useLanguage();
+  const ar = locale === "ar";
+  const t = useCallback((arabic: string, english: string) => (ar ? arabic : english), [ar]);
+
+  const initial = useMemo(() => presetRange("30d"), []);
+  const [preset, setPreset] = useState<DatePreset>("30d");
+  const [dateFrom, setDateFrom] = useState(initial.from);
+  const [dateTo, setDateTo] = useState(initial.to);
+
+  const [data, setData] = useState<ProviderReportPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [exporting, setExporting] = useState<ProviderExportDataset | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(
+    async (opts?: { from?: string; to?: string; refresh?: boolean }) => {
+      const f = opts?.from ?? dateFrom;
+      const to = opts?.to ?? dateTo;
+      setLoading(true);
+      setError("");
+      try {
+        const qs = new URLSearchParams({ date_from: f, date_to: to });
+        if (opts?.refresh) qs.set("refresh", "1");
+
+        const res = await providerGet<{ data: ProviderReportPayload }>(
+          `/api/v1/provider/reports/overview?${qs.toString()}`,
+        );
+        setData(res.data);
+      } catch (caught) {
+        const err = caught as Partial<ApiError>;
+        setError(
+          err?.message ||
+            t("تعذر تحميل تقارير إيرادات المنصة وصحة الاشتراكات.", "Unable to load SaaS executive reports."),
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [dateFrom, dateTo, t],
+  );
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  function applyPreset(next: Exclude<DatePreset, "custom">) {
+    const range = presetRange(next);
+    setPreset(next);
+    setDateFrom(range.from);
+    setDateTo(range.to);
+    void load({ from: range.from, to: range.to });
+  }
+
+  async function handleExport(dataset: ProviderExportDataset) {
+    setExportMenuOpen(false);
+    setExporting(dataset);
+    setError("");
+    try {
+      const qs = new URLSearchParams({
+        dataset,
+        date_from: dateFrom,
+        date_to: dateTo,
+        locale: ar ? "ar" : "en",
+      });
+      const response = await fetch(`/api/v1/provider/reports/export?${qs.toString()}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "text/csv,application/json" },
+      });
+      if (!response.ok) {
+        throw new Error(t("تعذر تصدير ملف CSV.", "Unable to export CSV report."));
+      }
+      const blob = await response.blob();
+      const cd = response.headers.get("content-disposition") || "";
+      const nameMatch = cd.match(/filename="?([^"]+)"?/i);
+      const filename = nameMatch?.[1] || `daleel-provider-${dataset}-${dateTo}.csv`;
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : t("تعذر تصدير التقرير.", "Unable to export report."),
+      );
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  const currency = data?.kpis.currency_code ?? "SAR";
+  const maxBillingVal = useMemo(() => {
+    const vals = (data?.monthly_billing ?? []).flatMap((m) => [
+      Number.parseFloat(m.billed_total || "0"),
+      Number.parseFloat(m.collected_total || "0"),
+    ]);
+    return Math.max(1, ...vals);
+  }, [data?.monthly_billing]);
+
+  const exportOptions: Array<{ key: ProviderExportDataset; ar: string; en: string }> = [
+    { key: "revenue", ar: "الإيرادات الشهرية والتحصيل (CSV)", en: "Monthly Revenue (CSV)" },
+    { key: "plans", ar: "توزيع الباقات ومساهمة MRR (CSV)", en: "Plan Distribution (CSV)" },
+    { key: "subscriptions", ar: "سجل اشتراكات الشركات (CSV)", en: "Subscriptions Roster (CSV)" },
+    { key: "support_sla", ar: "مؤشرات دعم المنصة SLA (CSV)", en: "Support Desk SLA (CSV)" },
+  ];
+
+  const categoryLabels: Record<string, [string, string]> = {
+    TECHNICAL: ["تقني", "Technical"],
+    BILLING: ["فوترة واشتراكات", "Billing"],
+    FEATURE_REQUEST: ["طلب ميزة", "Feature Request"],
+    ACCESS_ROLES: ["صلاحيات ودخول", "Access & Roles"],
+    OTHER: ["أخرى", "Other"],
+  };
+
+  return (
+    <section className="space-y-6" id="provider-executive-report">
+      <style>{`
+        .print-only { display: none; }
+        @media print {
+          @page { size: A4 portrait; margin: 14mm; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          body * { visibility: hidden; }
+          #provider-executive-report, #provider-executive-report * { visibility: visible; }
+          #provider-executive-report { position: absolute; inset: 0; width: 100%; background: #ffffff; }
+          .no-print { display: none !important; }
+          .print-only { display: block !important; }
+          .print-card { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; border-color: #cbd5e1 !important; }
+        }
+      `}</style>
+
+      {/* Executive Print Header */}
+      <div className="print-only rounded-2xl border border-slate-200 overflow-hidden mb-4">
+        <div className="h-2.5 w-full bg-slate-900" />
+        <div className="p-5 flex items-start justify-between gap-4">
+          <div className="text-start">
+            <h1 className="text-xl font-bold text-slate-900">
+              {t("منصة دليل CRM — التقرير التنفيذي للإدارة العليا", "Daleel CRM — Super Admin SaaS Executive Report")}
+            </h1>
+            <p className="text-xs text-slate-600 mt-1">
+              {t(
+                "تقرير مالي وتشغيلي خالٍ تمامًا من بيانات العملاء (Zero-PII) ومستثنى منه حسابات العرض التجريبية (Demo).",
+                "Zero-PII control-plane report. Demo sandbox tenants are excluded from all paid MRR/ARR & billing totals.",
+              )}
+            </p>
+          </div>
+          <div className="text-end text-xs text-slate-600 space-y-1">
+            <div>
+              <span className="font-bold text-slate-800">{t("الفترة:", "Period:")}</span>{" "}
+              <span dir="ltr" className="font-mono">
+                {dateFrom} → {dateTo}
+              </span>
+            </div>
+            <div>
+              <span className="font-bold text-slate-800">{t("تاريخ الإنشاء:", "Generated:")}</span>{" "}
+              <span dir="ltr" className="font-mono">
+                {data?.period.generated_at
+                  ? new Date(data.period.generated_at).toLocaleString(ar ? "ar-SA" : "en-US", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })
+                  : new Date().toLocaleDateString()}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Screen Header */}
+      <div className="no-print bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+        <PageHeader
+          icon={<BarChart3 className="h-5 w-5" />}
+          title={t("التقارير التنفيذية للمنصة (SaaS Reports)", "SaaS Executive Reports")}
+          badge={
+            <StatusBadge
+              variant="success"
+              dot
+              label={t("Zero-PII · استثناء حسابات Demo", "Zero-PII · Demo Excluded")}
+            />
+          }
+          subtitle={t(
+            "تحليل MRR/ARR، الفوترة والتحصيل الشهري، توزيع الباقات، رادار تجديد الاشتراكات، ومؤشرات جودة الدعم الفني SLA.",
+            "Paid MRR/ARR, monthly subscription billing & collections, plan mix, renewal radar, and support desk SLA metrics.",
+          )}
+          actions={
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void load({ refresh: true })}
+                className="btn-outline"
+              >
+                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                <span>{t("تحديث", "Refresh")}</span>
+              </button>
+
+              <div ref={exportMenuRef} className="relative">
+                <button
+                  type="button"
+                  disabled={!data || exporting !== null}
+                  onClick={() => setExportMenuOpen((v) => !v)}
+                  className="btn-outline"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>
+                    {exporting
+                      ? t("جارٍ التصدير…", "Exporting…")
+                      : t("تصدير CSV", "Export CSV")}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                </button>
+
+                {exportMenuOpen && (
+                  <div
+                    className={`absolute top-full mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-40 ${
+                      ar ? "left-0" : "right-0"
+                    }`}
+                  >
+                    {exportOptions.map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => void handleExport(opt.key)}
+                        className="w-full px-4 py-2.5 text-start text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[var(--primary)] flex items-center justify-between transition-colors cursor-pointer"
+                      >
+                        <span>{ar ? opt.ar : opt.en}</span>
+                        <Download className="w-3.5 h-3.5 opacity-60" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={!data}
+                onClick={() => window.print()}
+                className="btn-primary"
+              >
+                <Printer className="h-4 w-4" />
+                <span>{t("طباعة / حفظ PDF", "Print / Save PDF")}</span>
+              </button>
+            </div>
+          }
+        />
+      </div>
+
+      {/* Controls Bar */}
+      <div className="no-print bg-white rounded-2xl border border-slate-100 p-4 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              ["7d", "آخر 7 أيام", "Last 7 Days"],
+              ["30d", "آخر 30 يومًا", "Last 30 Days"],
+              ["90d", "آخر 90 يومًا", "Last 90 Days"],
+              ["ytd", "منذ بداية العام", "Year to Date"],
+            ] as Array<[Exclude<DatePreset, "custom">, string, string]>
+          ).map(([key, labelAr, labelEn]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => applyPreset(key)}
+              className={`rounded-xl px-3.5 py-2 text-xs font-bold border transition-colors cursor-pointer ${
+                preset === key
+                  ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+              }`}
+            >
+              {ar ? labelAr : labelEn}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-slate-500">{t("من:", "From:")}</label>
+            <input
+              type="date"
+              dir="ltr"
+              value={dateFrom}
+              onChange={(e) => {
+                setPreset("custom");
+                setDateFrom(e.target.value);
+              }}
+              className="input py-1.5 text-xs w-auto"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-slate-500">{t("إلى:", "To:")}</label>
+            <input
+              type="date"
+              dir="ltr"
+              value={dateTo}
+              onChange={(e) => {
+                setPreset("custom");
+                setDateTo(e.target.value);
+              }}
+              className="input py-1.5 text-xs w-auto"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void load()}
+            className="btn-outline btn-sm"
+          >
+            {t("تطبيق", "Apply")}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="no-print flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700"
+        >
+          <AlertCircle className="h-5 w-5 shrink-0 text-red-600" />
+          <span className="font-medium">{error}</span>
+        </div>
+      )}
+
+      {loading && !data ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div key={idx} className="stat-card h-28 animate-pulse" />
+          ))}
+        </div>
+      ) : data ? (
+        <>
+          {/* Financial & Tenant KPIs */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard
+              className="print-card"
+              label={t("الإيراد الشهري المتكرر (Paid MRR)", "Paid MRR")}
+              value={fmtMoney(data.kpis.paid_mrr, currency)}
+              tone="primary"
+              icon={<TrendingUp className="h-5 w-5" />}
+              subtitle={`ARR: ${fmtMoney(data.kpis.paid_arr, currency)}`}
+            />
+            <StatCard
+              className="print-card"
+              label={t("فواتير الفترة المحصّلة", "Collected in Period")}
+              value={fmtMoney(data.kpis.collected_in_period, currency)}
+              tone="emerald"
+              icon={<Coins className="h-5 w-5" />}
+              subtitle={`${t("المفوتر:", "Billed:")} ${fmtMoney(data.kpis.billed_in_period, currency)}`}
+            />
+            <StatCard
+              className="print-card"
+              label={t("مستحقات اشتراكات مفتوحة", "Outstanding Receivables")}
+              value={fmtMoney(data.kpis.outstanding_invoices_total, currency)}
+              tone="amber"
+              icon={<Coins className="h-5 w-5" />}
+              subtitle={t("غير محصّلة (غير شامل Demo)", "Unpaid B2B invoices (excl. Demo)")}
+            />
+            <StatCard
+              className="print-card"
+              label={t("الشركات المدفوعة النشطة", "Active Paid Companies")}
+              value={data.kpis.active_paid_companies}
+              tone="blue"
+              icon={<Building2 className="h-5 w-5" />}
+              subtitle={`${t("تجريبي/سماح/Demo:", "Trial/Grace/Demo:")} ${data.kpis.trial_companies} / ${data.kpis.grace_companies} / ${data.kpis.demo_sandboxes}`}
+            />
+          </div>
+
+          {/* Monthly Subscription Billing & Collections Chart */}
+          <div className="print-card bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-5 text-start">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  {t("الفوترة والتحصيل الشهري للاشتراكات", "Monthly Subscription Billing & Collections")}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {t(
+                    "مقارنة الفواتير الصادرة والمبالغ المحصّلة شهريًا للشركات المدفوعة فقط.",
+                    "Monthly B2B subscription invoicing vs. cash collected for paid tenants.",
+                  )}
+                </p>
+              </div>
+              <div className="flex items-center gap-4 text-xs font-semibold text-slate-600">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-xs bg-blue-700 inline-block" />
+                  {t("الفواتير الصادرة", "Billed")}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-xs bg-emerald-500 inline-block" />
+                  {t("المحصّل", "Collected")}
+                </span>
+              </div>
+            </div>
+
+            {data.monthly_billing.length === 0 ? (
+              <EmptyState title={t("لا توجد بيانات فوترة في الفترة", "No billing records in period")} />
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-3 items-end pt-2">
+                {data.monthly_billing.map((m) => {
+                  const billed = Number.parseFloat(m.billed_total || "0");
+                  const col = Number.parseFloat(m.collected_total || "0");
+                  const bh = Math.max(4, Math.round((billed / maxBillingVal) * 140));
+                  const ch = Math.max(4, Math.round((col / maxBillingVal) * 140));
+
+                  return (
+                    <div
+                      key={m.month}
+                      className="flex flex-col items-center gap-2 text-center"
+                      title={`${m.month}: ${fmtMoney(billed, currency)} / ${fmtMoney(col, currency)} (${m.new_paid_tenants} new)`}
+                    >
+                      <div className="h-[148px] w-full flex items-end justify-center gap-1.5 border-b border-slate-100 pb-1">
+                        <div className="w-4 rounded-t-md bg-blue-700" style={{ height: `${bh}px` }} />
+                        <div className="w-4 rounded-t-md bg-emerald-500" style={{ height: `${ch}px` }} />
+                      </div>
+                      <span dir="ltr" className="text-[11px] font-mono font-bold text-slate-600">
+                        {m.month}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Plan Mix + Subscription Health Radar */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Plan Mix */}
+            <div className="print-card bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4 text-start">
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[var(--primary)]" />
+                <h2 className="text-base font-bold text-slate-900">
+                  {t("توزيع الباقات ومساهمة الإيراد (MRR)", "Plan Mix & MRR Contribution")}
+                </h2>
+              </div>
+
+              {data.plan_distribution.length === 0 ? (
+                <EmptyState title={t("لا توجد باقات مسجلة", "No plans configured")} />
+              ) : (
+                <div className="space-y-3.5">
+                  {data.plan_distribution.map((plan) => (
+                    <div key={plan.plan_id} className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <span className="font-bold text-slate-900">{plan.name}</span>{" "}
+                          <span dir="ltr" className="font-mono text-slate-400">
+                            ({plan.code})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2.5 tabular-nums">
+                          <StatusBadge
+                            variant="info"
+                            label={`${plan.active_tenants} ${t("شركة", "tenants")}`}
+                          />
+                          <span dir="ltr" className="font-bold text-slate-900">
+                            {fmtMoney(plan.mrr_contribution, currency)}
+                          </span>
+                          <span className="text-slate-500 font-semibold">({plan.share_percent}%)</span>
+                        </div>
+                      </div>
+                      <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-blue-600"
+                          style={{ width: `${Math.max(plan.active_tenants > 0 ? 6 : 0, plan.share_percent)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Subscription Health & Renewal Radar */}
+            <div className="print-card bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4 text-start">
+              <div className="flex items-center gap-2">
+                <CalendarClock className="w-4 h-4 text-[var(--primary)]" />
+                <h2 className="text-base font-bold text-slate-900">
+                  {t("صحة الاشتراكات ورادار التجديد", "Subscription Health & Renewal Radar")}
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4">
+                  <p className="text-xs font-bold text-rose-700">
+                    {t("تنتهي خلال 7 أيام", "Expiring in 7 Days")}
+                  </p>
+                  <p className="text-2xl font-extrabold text-rose-900 tabular-nums mt-1">
+                    {data.subscription_health.expiring_7d}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+                  <p className="text-xs font-bold text-amber-800">
+                    {t("تنتهي خلال 30 يومًا", "Expiring in 30 Days")}
+                  </p>
+                  <p className="text-2xl font-extrabold text-amber-900 tabular-nums mt-1">
+                    {data.subscription_health.expiring_30d}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+                {Object.entries(data.subscription_health.by_status).map(([st, count]) => (
+                  <div
+                    key={st}
+                    className="rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 flex items-center justify-between"
+                  >
+                    <StatusBadge status={st} label={st} />
+                    <span className="font-bold text-sm text-slate-900 tabular-nums">{count}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 flex items-center justify-between text-xs text-slate-600">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  {t("شركات جديدة خلال الفترة (غير Demo)", "New Paid Companies in Period")}
+                </span>
+                <span className="font-bold text-slate-900 tabular-nums">
+                  {data.kpis.new_companies_in_period}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Support Desk SLA Section */}
+          <div className="print-card bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-5 text-start">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <LifeBuoy className="w-5 h-5 text-[var(--primary)]" />
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    {t("مؤشرات جودة الدعم الفني (Support Desk SLA)", "Support Desk SLA Performance")}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {t(
+                      "متوسط زمن الاستجابة الأولى وزمن الحل وتوزيع التذاكر حسب التصنيف خلال الفترة.",
+                      "Average first-response time, resolution time, and ticket distribution by category.",
+                    )}
+                  </p>
+                </div>
+              </div>
+              {data.support_sla.urgent_open_count > 0 && (
+                <StatusBadge
+                  variant="danger"
+                  dot
+                  label={`${t("عاجل مفتوح:", "Urgent Open:")} ${data.support_sla.urgent_open_count}`}
+                />
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+                <p className="text-xs font-semibold text-slate-500">
+                  {t("إجمالي التذاكر بالفترة", "Tickets in Period")}
+                </p>
+                <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">
+                  {data.support_sla.total_in_period}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+                <p className="text-xs font-semibold text-slate-500">
+                  {t("مفتوحة / قيد المعالجة", "Open / In Progress")}
+                </p>
+                <p className="text-2xl font-bold text-amber-700 tabular-nums mt-1">
+                  {data.support_sla.open_count + data.support_sla.in_progress_count}
+                </p>
+              </div>
+              <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+                <p className="text-xs font-semibold text-blue-700 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  {t("متوسط أول رد", "Avg First Response")}
+                </p>
+                <p className="text-2xl font-bold text-blue-900 tabular-nums mt-1">
+                  {data.support_sla.avg_first_response_hours} {t("ساعة", "hrs")}
+                </p>
+              </div>
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
+                <p className="text-xs font-semibold text-emerald-700 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  {t("متوسط الحل", "Avg Resolution")}
+                </p>
+                <p className="text-2xl font-bold text-emerald-900 tabular-nums mt-1">
+                  {data.support_sla.avg_resolution_hours} {t("ساعة", "hrs")}
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t("التصنيف", "Category")}</th>
+                    <th>{t("الإجمالي", "Total")}</th>
+                    <th>{t("مفتوحة", "Open")}</th>
+                    <th>{t("محلولة / مغلقة", "Resolved / Closed")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.support_sla.by_category.map((cat) => (
+                    <tr key={cat.category}>
+                      <td className="font-bold text-slate-900">
+                        {(categoryLabels[cat.category] ?? [cat.category, cat.category])[ar ? 0 : 1]}
+                      </td>
+                      <td className="tabular-nums font-semibold">{cat.total}</td>
+                      <td className="tabular-nums text-amber-700 font-semibold">{cat.open}</td>
+                      <td className="tabular-nums text-emerald-700 font-semibold">{cat.resolved}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Print Footer */}
+          <div className="print-only mt-6 pt-3 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+            <span>{t("منصة دليل CRM — تقرير تنفيذي سري لإدارة المنصة", "Daleel CRM Platform — Confidential Executive Report")}</span>
+            <span dir="ltr">Zero-PII Control Plane</span>
+          </div>
+        </>
+      ) : null}
+    </section>
+  );
 }

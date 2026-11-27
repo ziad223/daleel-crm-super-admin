@@ -82,8 +82,18 @@ async function forward(request: NextRequest, segments: string[]) {
     segments[2] === "tickets" &&
     segments[3] === "attachments";
 
+  const isCsvExportGet = request.method === "GET" &&
+    segments[0] === "v1" &&
+    (segments[1] === "provider" || segments[1] === "super") &&
+    segments[2] === "reports" &&
+    segments[3] === "export";
+
   const headers: Record<string, string> = {
-    Accept: isAttachmentGet ? "image/webp,image/png,image/jpeg,application/json;q=0.9,*/*;q=0.1" : "application/json",
+    Accept: isAttachmentGet
+      ? "image/webp,image/png,image/jpeg,application/json;q=0.9,*/*;q=0.1"
+      : isCsvExportGet
+        ? "text/csv,application/json;q=0.9,*/*;q=0.1"
+        : "application/json",
     Host: publicUrl.host,
     Origin: origin,
   };
@@ -108,14 +118,19 @@ async function forward(request: NextRequest, segments: string[]) {
     const result = new NextResponse(noBody ? null : new Uint8Array(response.body), { status: response.status });
     const type = single(response.headers["content-type"]);
     const isBinaryImage = Boolean(type && /^image\/(png|jpeg|webp)\b/i.test(type));
+    const isCsv = Boolean(type && /^text\/csv\b/i.test(type));
     const upstreamCacheControl = single(response.headers["cache-control"]);
     result.headers.set(
       "Cache-Control",
       isBinaryImage && upstreamCacheControl ? upstreamCacheControl : "no-store",
     );
     if (type) result.headers.set("Content-Type", type);
+    const disposition = single(response.headers["content-disposition"]);
+    if (disposition && isCsv) {
+      result.headers.set("Content-Disposition", disposition);
+    }
     const nosniff = single(response.headers["x-content-type-options"]);
-    if (nosniff || isBinaryImage) {
+    if (nosniff || isBinaryImage || isCsv) {
       result.headers.set("X-Content-Type-Options", nosniff ?? "nosniff");
     }
     const cookies = response.headers["set-cookie"];

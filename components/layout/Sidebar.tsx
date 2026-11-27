@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Building2, Package, CreditCard,
   Users, Shield, ClipboardList, User, LogOut, X,
-  FileText, Receipt, LifeBuoy, Megaphone, Bell
+  FileText, Receipt, LifeBuoy, Megaphone, Bell, BarChart3,
+  Globe, Inbox
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,10 @@ export default function Sidebar({ mobileOpen, desktopCollapsed, onClose }: Sideb
     { href: "/dashboard/billing/invoices", label: locale === "ar" ? "فواتير الاشتراكات" : "Subscription Invoices", icon: Receipt },
     { href: "/dashboard/tickets", label: locale === "ar" ? "مركز الدعم الفني" : "Support Center", icon: LifeBuoy },
     { href: "/dashboard/broadcasts", label: locale === "ar" ? "التعميمات والإعلانات" : "System Broadcasts", icon: Megaphone },
+    { href: "/dashboard/marketing", label: locale === "ar" ? "الموقع التسويقي" : "Marketing CMS", icon: Globe },
+    { href: "/dashboard/marketing/inquiries", label: locale === "ar" ? "طلبات التواصل" : "Contact Inquiries", icon: Inbox },
     { href: "/dashboard/notifications", label: locale === "ar" ? "الإشعارات" : "Notifications", icon: Bell },
+    { href: "/dashboard/reports", label: locale === "ar" ? "التقارير والتحليلات" : "Reports & Analytics", icon: BarChart3 },
     { href: "/dashboard/users", label: t("adminUsers"), icon: Users },
     { href: "/dashboard/approvals", label: locale === "ar" ? "الموافقات" : "Approvals", icon: ClipboardList },
     { href: "/dashboard/audit-logs", label: t("auditLogs"), icon: ClipboardList },
@@ -83,7 +87,10 @@ export default function Sidebar({ mobileOpen, desktopCollapsed, onClose }: Sideb
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
           {menu.map((item) => {
-            const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
+            const isExactOnly = item.href === "/dashboard" || item.href === "/dashboard/marketing";
+            const isActive = isExactOnly
+              ? pathname === item.href
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
             const Icon = item.icon;
             return (
               <Link 
