@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
+import { formatMoney, type PlatformBrandIdentity } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { FormField } from "@/components/ui/FormField";
 import { Modal } from "@/components/ui/Modal";
@@ -71,6 +72,10 @@ export default function ProviderInvoiceDetailPage() {
   const t = useCallback((arabic: string, english: string) => (ar ? arabic : english), [ar]);
 
   const [inv, setInv] = useState<InvoiceDetail | null>(null);
+  const [brand, setBrand] = useState<PlatformBrandIdentity>({
+    brand_name_ar: "نضيد CRM",
+    brand_name_en: "Nadheed CRM",
+  });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -84,15 +89,30 @@ export default function ProviderInvoiceDetailPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await providerGet<{ data: InvoiceDetail }>(`/api/v1/provider/invoices/${params.id}`);
+      const [res, cmsRes] = await Promise.all([
+        providerGet<{ data: InvoiceDetail }>(`/api/v1/provider/invoices/${params.id}`),
+        providerGet<{ data: { cms?: { brand?: Partial<PlatformBrandIdentity> } } }>("/api/v1/super/marketing/cms").catch(() => null),
+      ]);
       setInv(res.data);
       setPayAmount(res.data.balance_due);
+      const b = cmsRes?.data?.cms?.brand;
+      if (b?.brand_name_ar || b?.brand_name_en) {
+        setBrand({
+          brand_name_ar: b.brand_name_ar || "نضيد CRM",
+          brand_name_en: b.brand_name_en || "Nadheed CRM",
+        });
+      }
     } catch (err) {
-      toast.error((err as ApiError).message || t("تعذر تحميل الفاتورة.", "Failed to load invoice."));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر تحميل الفاتورة.",
+          en: "Failed to load invoice.",
+        }),
+      );
     } finally {
       setLoading(false);
     }
-  }, [params.id, t]);
+  }, [params.id, locale]);
 
   useEffect(() => {
     void load();
@@ -110,7 +130,12 @@ export default function ProviderInvoiceDetailPage() {
       setInv(res.data);
       toast.success(t("تم إصدار الفاتورة رسميًا.", "Invoice issued."));
     } catch (err) {
-      toast.error((err as ApiError).message || t("تعذر إصدار الفاتورة.", "Failed to issue invoice."));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر إصدار الفاتورة.",
+          en: "Failed to issue invoice.",
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -139,7 +164,12 @@ export default function ProviderInvoiceDetailPage() {
       setIsPayOpen(false);
       toast.success(t("تم تسجيل الدفعة وتحديث الاشتراك بنجاح.", "Payment recorded successfully."));
     } catch (err) {
-      toast.error((err as ApiError).message || t("تعذر تسجيل الدفعة.", "Failed to record payment."));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر تسجيل الدفعة.",
+          en: "Failed to record payment.",
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -158,7 +188,12 @@ export default function ProviderInvoiceDetailPage() {
       setInv(res.data);
       toast.success(t("تم إلغاء الفاتورة.", "Invoice voided."));
     } catch (err) {
-      toast.error((err as ApiError).message || t("تعذر إلغاء الفاتورة.", "Failed to void invoice."));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر إلغاء الفاتورة.",
+          en: "Failed to void invoice.",
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -239,7 +274,9 @@ export default function ProviderInvoiceDetailPage() {
       >
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b-2 border-slate-900">
           <div className="space-y-1">
-            <div className="text-emerald-600 font-bold text-sm tracking-wider uppercase">DALEEL CRM PLATFORM</div>
+            <div className="text-emerald-600 font-bold text-sm tracking-wider uppercase">
+              {ar ? brand.brand_name_ar : brand.brand_name_en}
+            </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
               {t("فاتورة اشتراك خدمات سحابية", "SUBSCRIPTION TAX INVOICE")}
             </h1>
@@ -294,10 +331,10 @@ export default function ProviderInvoiceDetailPage() {
                   <td className="py-3.5 font-semibold text-slate-900">{item.description}</td>
                   <td className="py-3.5 text-center font-mono">{item.quantity}</td>
                   <td className="py-3.5 text-end font-mono" dir="ltr">
-                    {Number.parseFloat(item.unit_price).toLocaleString()} {inv.currency_code}
+                    {formatMoney(item.unit_price, inv.currency_code, locale)}
                   </td>
                   <td className="py-3.5 text-end font-mono font-bold text-slate-900" dir="ltr">
-                    {Number.parseFloat(item.line_total).toLocaleString()} {inv.currency_code}
+                    {formatMoney(item.line_total, inv.currency_code, locale)}
                   </td>
                 </tr>
               ))}
@@ -310,39 +347,39 @@ export default function ProviderInvoiceDetailPage() {
             <div className="flex justify-between">
               <span className="text-slate-600">{t("المجموع الفرعي", "Subtotal")}</span>
               <span className="font-mono" dir="ltr">
-                {Number.parseFloat(inv.subtotal).toLocaleString()} {inv.currency_code}
+                {formatMoney(inv.subtotal, inv.currency_code, locale)}
               </span>
             </div>
             {Number.parseFloat(inv.discount_amount) > 0 && (
               <div className="flex justify-between text-emerald-700">
                 <span>{t("الخصم", "Discount")}</span>
                 <span className="font-mono" dir="ltr">
-                  -{Number.parseFloat(inv.discount_amount).toLocaleString()} {inv.currency_code}
+                  -{formatMoney(inv.discount_amount, inv.currency_code, locale)}
                 </span>
               </div>
             )}
             <div className="flex justify-between">
               <span className="text-slate-600">{t("الضريبة", "Tax")} ({inv.tax_rate_percent}%)</span>
               <span className="font-mono" dir="ltr">
-                {Number.parseFloat(inv.tax_amount).toLocaleString()} {inv.currency_code}
+                {formatMoney(inv.tax_amount, inv.currency_code, locale)}
               </span>
             </div>
             <div className="flex justify-between pt-2 border-t border-slate-300 font-bold text-slate-900">
               <span>{t("الإجمالي", "Total")}</span>
               <span className="font-mono" dir="ltr">
-                {Number.parseFloat(inv.total_amount).toLocaleString()} {inv.currency_code}
+                {formatMoney(inv.total_amount, inv.currency_code, locale)}
               </span>
             </div>
             <div className="flex justify-between text-emerald-700 font-semibold">
               <span>{t("المدفوع", "Paid")}</span>
               <span className="font-mono" dir="ltr">
-                {Number.parseFloat(inv.paid_amount).toLocaleString()} {inv.currency_code}
+                {formatMoney(inv.paid_amount, inv.currency_code, locale)}
               </span>
             </div>
             <div className="flex justify-between pt-2 border-t border-slate-300 text-base font-extrabold text-slate-900">
               <span>{t("الرصيد المتبقي", "Balance Due")}</span>
               <span className="font-mono" dir="ltr">
-                {Number.parseFloat(inv.balance_due).toLocaleString()} {inv.currency_code}
+                {formatMoney(inv.balance_due, inv.currency_code, locale)}
               </span>
             </div>
           </div>
@@ -363,7 +400,7 @@ export default function ProviderInvoiceDetailPage() {
                   <div className="flex items-center gap-4">
                     <span className="text-slate-500">{new Date(p.paid_at).toLocaleDateString(ar ? "ar-SA" : "en-US")}</span>
                     <span className="font-mono font-bold text-emerald-800" dir="ltr">
-                      {Number.parseFloat(p.amount).toLocaleString()} {inv.currency_code}
+                      {formatMoney(p.amount, inv.currency_code, locale)}
                     </span>
                   </div>
                 </div>

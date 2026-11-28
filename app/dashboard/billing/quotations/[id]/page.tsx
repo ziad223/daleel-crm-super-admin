@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
+import { formatMoney, type PlatformBrandIdentity } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { FormField } from "@/components/ui/FormField";
 import { Modal } from "@/components/ui/Modal";
@@ -73,6 +74,10 @@ export default function ProviderQuotationDetailPage() {
 
   const [quote, setQuote] = useState<QuotationDetail | null>(null);
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
+  const [brand, setBrand] = useState<PlatformBrandIdentity>({
+    brand_name_ar: "نضيد CRM",
+    brand_name_en: "Nadheed CRM",
+  });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -84,14 +89,22 @@ export default function ProviderQuotationDetailPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [qRes, cRes] = await Promise.all([
+      const [qRes, cRes, cmsRes] = await Promise.all([
         providerGet<{ data: QuotationDetail }>(`/api/v1/provider/quotations/${params.id}`),
         providerGet<{ data: CompanyOption[] }>("/api/v1/super/companies?per_page=100").catch(() => ({
           data: [] as CompanyOption[],
         })),
+        providerGet<{ data: { cms?: { brand?: Partial<PlatformBrandIdentity> } } }>("/api/v1/super/marketing/cms").catch(() => null),
       ]);
       setQuote(qRes.data);
       setCompanies(cRes.data ?? []);
+      const b = cmsRes?.data?.cms?.brand;
+      if (b?.brand_name_ar || b?.brand_name_en) {
+        setBrand({
+          brand_name_ar: b.brand_name_ar || "نضيد CRM",
+          brand_name_en: b.brand_name_en || "Nadheed CRM",
+        });
+      }
       setConvertTenantId(qRes.data.tenant_id ?? cRes.data?.[0]?.id ?? "");
       setDueDate(new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
     } catch (err) {
@@ -263,7 +276,7 @@ export default function ProviderQuotationDetailPage() {
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b-2 border-slate-900">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 text-emerald-600 font-bold text-sm tracking-wider uppercase">
-              <span>DALEEL CRM PLATFORM</span>
+              <span>{ar ? brand.brand_name_ar : brand.brand_name_en}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
               {t("عرض سعر اشتراك مؤسسي", "COMMERCIAL SUBSCRIPTION QUOTATION")}
@@ -330,10 +343,10 @@ export default function ProviderQuotationDetailPage() {
                   </td>
                   <td className="py-3.5 text-center font-mono">{item.quantity}</td>
                   <td className="py-3.5 text-end font-mono" dir="ltr">
-                    {Number.parseFloat(item.unit_price).toLocaleString()} {quote.currency_code}
+                    {formatMoney(item.unit_price, quote.currency_code, locale)}
                   </td>
                   <td className="py-3.5 text-end font-mono font-bold text-slate-900" dir="ltr">
-                    {Number.parseFloat(item.line_total).toLocaleString()} {quote.currency_code}
+                    {formatMoney(item.line_total, quote.currency_code, locale)}
                   </td>
                 </tr>
               ))}
@@ -347,14 +360,14 @@ export default function ProviderQuotationDetailPage() {
             <div className="flex justify-between">
               <span className="text-slate-600">{t("المجموع الفرعي", "Subtotal")}</span>
               <span className="font-mono font-semibold" dir="ltr">
-                {Number.parseFloat(quote.subtotal).toLocaleString()} {quote.currency_code}
+                {formatMoney(quote.subtotal, quote.currency_code, locale)}
               </span>
             </div>
             {Number.parseFloat(quote.discount_amount) > 0 && (
               <div className="flex justify-between text-emerald-700">
                 <span>{t("الخصم", "Discount")}</span>
                 <span className="font-mono" dir="ltr">
-                  -{Number.parseFloat(quote.discount_amount).toLocaleString()} {quote.currency_code}
+                  -{formatMoney(quote.discount_amount, quote.currency_code, locale)}
                 </span>
               </div>
             )}
@@ -363,13 +376,13 @@ export default function ProviderQuotationDetailPage() {
                 {t("الضريبة", "Tax")} ({quote.tax_rate_percent}%)
               </span>
               <span className="font-mono" dir="ltr">
-                {Number.parseFloat(quote.tax_amount).toLocaleString()} {quote.currency_code}
+                {formatMoney(quote.tax_amount, quote.currency_code, locale)}
               </span>
             </div>
             <div className="flex justify-between pt-2.5 border-t border-slate-300 text-base font-extrabold text-slate-900">
               <span>{t("الإجمالي المستحق", "Total Amount")}</span>
               <span className="font-mono" dir="ltr">
-                {Number.parseFloat(quote.total_amount).toLocaleString()} {quote.currency_code}
+                {formatMoney(quote.total_amount, quote.currency_code, locale)}
               </span>
             </div>
           </div>

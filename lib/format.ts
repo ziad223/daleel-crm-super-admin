@@ -85,6 +85,44 @@ const ENUM_DICTIONARY: Record<EnumDomain, Record<string, { ar: string; en: strin
   },
 };
 
+export type ProviderCurrencyCatalogItem = {
+  code: string;
+  name_ar: string;
+  name_en: string;
+  symbol_ar: string;
+  symbol_en: string;
+};
+
+export type ProviderCurrencySettings = {
+  default_currency_code: string;
+  supported_currencies: string[];
+  currency_catalog: ProviderCurrencyCatalogItem[];
+  updated_at?: string | null;
+};
+
+export type PlatformBrandIdentity = {
+  brand_name_ar: string;
+  brand_name_en: string;
+  brand_tagline_ar?: string;
+  brand_tagline_en?: string;
+};
+
+export const DEFAULT_CURRENCY_CATALOG: ProviderCurrencyCatalogItem[] = [
+  { code: "SAR", name_ar: "ريال سعودي", name_en: "Saudi Riyal", symbol_ar: "ر.س", symbol_en: "SAR" },
+  { code: "USD", name_ar: "دولار أمريكي", name_en: "US Dollar", symbol_ar: "$", symbol_en: "USD" },
+  { code: "EGP", name_ar: "جنيه مصري", name_en: "Egyptian Pound", symbol_ar: "ج.م", symbol_en: "EGP" },
+  { code: "AED", name_ar: "درهم إماراتي", name_en: "UAE Dirham", symbol_ar: "د.إ", symbol_en: "AED" },
+  { code: "EUR", name_ar: "يورو", name_en: "Euro", symbol_ar: "€", symbol_en: "EUR" },
+  { code: "KWD", name_ar: "دينار كويتي", name_en: "Kuwaiti Dinar", symbol_ar: "د.ك", symbol_en: "KWD" },
+  { code: "QAR", name_ar: "ريال قطري", name_en: "Qatari Riyal", symbol_ar: "ر.ق", symbol_en: "QAR" },
+  { code: "OMR", name_ar: "ريال عماني", name_en: "Omani Rial", symbol_ar: "ر.ع", symbol_en: "OMR" },
+  { code: "BHD", name_ar: "دينار بحريني", name_en: "Bahraini Dinar", symbol_ar: "د.ب", symbol_en: "BHD" },
+  { code: "JOD", name_ar: "دينار أردني", name_en: "Jordanian Dinar", symbol_ar: "د.أ", symbol_en: "JOD" },
+  { code: "GBP", name_ar: "جنيه إسترليني", name_en: "British Pound", symbol_ar: "£", symbol_en: "GBP" },
+];
+
+export const DEFAULT_SUPPORTED_CURRENCIES: string[] = DEFAULT_CURRENCY_CATALOG.map((c) => c.code);
+
 export function normalizeCurrencyCode(code: string | null | undefined, fallback = "SAR"): string {
   const clean = (code ?? "").trim().toUpperCase();
   return /^[A-Z]{3}$/.test(clean) ? clean : fallback;

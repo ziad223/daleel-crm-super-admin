@@ -15,10 +15,18 @@ import {
   Save,
   Package,
   Building2,
+  Coins,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
+import {
+  DEFAULT_CURRENCY_CATALOG,
+  DEFAULT_SUPPORTED_CURRENCIES,
+  formatMoney,
+  type ProviderCurrencyCatalogItem,
+  type ProviderCurrencySettings,
+} from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -52,10 +60,9 @@ const FEATURE_LABELS: Record<string, { ar: string; en: string }> = {
   api_access: { ar: "الربط البرمجي الخارجي (API)", en: "External API Access" },
 };
 
-const CURRENCIES = ["SAR", "EGP", "AED", "USD", "EUR", "KWD", "QAR"];
-
 export default function PlansPage() {
-  const ar = useLanguage().locale === "ar";
+  const { locale } = useLanguage();
+  const ar = locale === "ar";
   const t = useCallback((arabic: string, english: string) => (ar ? arabic : english), [ar]);
 
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -63,6 +70,13 @@ export default function PlansPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Plan | null>(null);
+
+  // Platform Billing Currency Settings State (CURR-02 / CURR-03)
+  const [currencyCatalog, setCurrencyCatalog] = useState<ProviderCurrencyCatalogItem[]>(DEFAULT_CURRENCY_CATALOG);
+  const [defaultCurrency, setDefaultCurrency] = useState("SAR");
+  const [supportedCurrencies, setSupportedCurrencies] = useState<string[]>(DEFAULT_SUPPORTED_CURRENCIES);
+  const [applyToExistingPlans, setApplyToExistingPlans] = useState(false);
+  const [savingCurrency, setSavingCurrency] = useState(false);
 
   const [form, setForm] = useState({
     display_name: "",
@@ -82,8 +96,20 @@ export default function PlansPage() {
     setLoading(true);
     setError("");
     try {
-      const body = await providerGet<{ data: Plan[] }>("/api/v1/provider/plans");
-      setPlans(body.data ?? []);
+      const [plansBody, currBody] = await Promise.all([
+        providerGet<{ data: Plan[] }>("/api/v1/provider/plans"),
+        providerGet<{ data: ProviderCurrencySettings }>("/api/v1/super/settings/currency").catch(() => null),
+      ]);
+      setPlans(plansBody.data ?? []);
+      if (currBody?.data) {
+        setDefaultCurrency(currBody.data.default_currency_code || "SAR");
+        if (Array.isArray(currBody.data.supported_currencies) && currBody.data.supported_currencies.length > 0) {
+          setSupportedCurrencies(currBody.data.supported_currencies);
+        }
+        if (Array.isArray(currBody.data.currency_catalog) && currBody.data.currency_catalog.length > 0) {
+          setCurrencyCatalog(currBody.data.currency_catalog);
+        }
+      }
     } catch {
       setError(t("تعذر تحميل باقات المنصة.", "Unable to load subscription plans."));
     } finally {
@@ -95,6 +121,56 @@ export default function PlansPage() {
     void load();
   }, [load]);
 
+  function toggleSupportedCurrency(code: string) {
+    if (code === defaultCurrency) return;
+    setSupportedCurrencies((prev) =>
+      prev.includes(code)
+        ? prev.length > 1
+          ? prev.filter((c) => c !== code)
+          : prev
+        : [...prev, code],
+    );
+  }
+
+  async function saveCurrencySettings(event: FormEvent) {
+    event.preventDefault();
+    if (savingCurrency) return;
+    setSavingCurrency(true);
+    try {
+      const res = await providerSend<{
+        data: ProviderCurrencySettings & { updated_plans_count?: number; applied_to_existing_plans?: boolean };
+      }>("/api/v1/super/settings/currency", "PUT", {
+        default_currency_code: defaultCurrency,
+        supported_currencies: supportedCurrencies,
+        apply_to_existing_plans: applyToExistingPlans,
+      });
+      setDefaultCurrency(res.data.default_currency_code);
+      setSupportedCurrencies(res.data.supported_currencies);
+      setApplyToExistingPlans(false);
+      toast.success(
+        res.data.applied_to_existing_plans
+          ? t(
+              `تم حفظ عملة المنصة (${res.data.default_currency_code}) وتحديث ${res.data.updated_plans_count ?? 0} باقة في الكتالوج.`,
+              `Platform currency (${res.data.default_currency_code}) saved and ${res.data.updated_plans_count ?? 0} catalog plan(s) updated.`,
+            )
+          : t(
+              `تم حفظ عملة الفوترة الافتراضية للمنصة (${res.data.default_currency_code}) بنجاح.`,
+              `Platform default billing currency (${res.data.default_currency_code}) saved.`,
+            ),
+      );
+      await load();
+    } catch (caught) {
+      toast.error(
+        formatProviderError(caught, locale, {
+          ar: "تعذر حفظ إعدادات عملة المنصة.",
+          en: "Unable to save platform currency settings.",
+        }),
+      );
+    } finally {
+      setSavingCurrency(false);
+    }
+  }
+
   function openEdit(plan: Plan) {
     setEditing(plan);
     setForm({
@@ -102,7 +178,7 @@ export default function PlansPage() {
       description: plan.description ?? "",
       monthly_price: plan.monthly_price ?? (plan.price_monthly_minor / 100).toFixed(2),
       yearly_price: plan.yearly_price ?? (plan.price_annual_minor / 100).toFixed(2),
-      currency_code: plan.currency_code || plan.currency || "SAR",
+      currency_code: plan.currency_code || plan.currency || defaultCurrency,
       is_active: plan.is_active ?? plan.status === "ACTIVE",
       max_users: plan.limits.max_users != null ? String(plan.limits.max_users) : "",
       max_leads_per_month:
@@ -150,8 +226,12 @@ export default function PlansPage() {
       setEditing(null);
       await load();
     } catch (caught) {
-      const err = caught as ApiError;
-      toast.error(err.message || t("تعذر تحديث الباقة.", "Unable to update plan."));
+      toast.error(
+        formatProviderError(caught, locale, {
+          ar: "تعذر تحديث الباقة.",
+          en: "Unable to update plan.",
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -159,6 +239,10 @@ export default function PlansPage() {
 
   const formatLimit = (val: number | null | undefined) =>
     val === null || val === undefined ? t("غير محدود", "Unlimited") : val.toLocaleString();
+
+  const planModalCurrencyOptions = Array.from(
+    new Set([...supportedCurrencies, ...(form.currency_code ? [form.currency_code] : [])]),
+  );
 
   return (
     <section className="space-y-6">
@@ -181,6 +265,127 @@ export default function PlansPage() {
           </button>
         }
       />
+
+      {/* Platform Billing Currency Settings Card (CURR-02 / CURR-03) */}
+      <form
+        onSubmit={(e) => void saveCurrencySettings(e)}
+        className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-5 text-start"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-[var(--primary)] flex items-center justify-center shrink-0">
+              <Coins className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                {t("عملة الفوترة الافتراضية للمنصة", "Platform Billing Currency")}
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {t(
+                  "تحديد العملة الافتراضية والعملات المدعومة لباقات SaaS وعروض الأسعار وفواتير الاشتراكات.",
+                  "Configure the default billing currency and enabled ISO-4217 currencies for plans, B2B quotations, and subscription invoices.",
+                )}
+              </p>
+            </div>
+          </div>
+          <StatusBadge variant="info" label={`${t("الافتراضية:", "Default:")} ${defaultCurrency}`} dot />
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-4 space-y-2">
+            <FormField label={t("العملة الافتراضية للمنصة", "Default Platform Currency")} htmlFor="platform-default-currency" required>
+              <select
+                id="platform-default-currency"
+                className="input font-mono"
+                value={defaultCurrency}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setDefaultCurrency(next);
+                  setSupportedCurrencies((prev) => (prev.includes(next) ? prev : [next, ...prev]));
+                }}
+              >
+                {supportedCurrencies.map((code) => {
+                  const entry = currencyCatalog.find((c) => c.code === code);
+                  return (
+                    <option key={code} value={code}>
+                      {code} — {entry ? (ar ? entry.name_ar : entry.name_en) : code}
+                    </option>
+                  );
+                })}
+              </select>
+            </FormField>
+          </div>
+
+          <div className="lg:col-span-8 space-y-2">
+            <div className="text-xs font-bold text-slate-700">
+              {t("العملات المدعومة في فوترة المنصة (ISO-4217)", "Enabled Platform Billing Currencies (ISO-4217)")}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {currencyCatalog.map((item) => {
+                const enabled = supportedCurrencies.includes(item.code);
+                const isDefault = item.code === defaultCurrency;
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    disabled={isDefault}
+                    onClick={() => toggleSupportedCurrency(item.code)}
+                    title={
+                      isDefault
+                        ? t("لا يمكن تعطيل العملة الافتراضية النشطة", "Active default currency cannot be disabled")
+                        : undefined
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
+                      enabled
+                        ? isDefault
+                          ? "border-[var(--primary)] bg-[var(--primary)] text-white shadow-2xs cursor-not-allowed"
+                          : "border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100 cursor-pointer"
+                        : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
+                    }`}
+                  >
+                    <span className="font-mono font-bold">{item.code}</span>
+                    <span className="opacity-80">{ar ? item.name_ar : item.name_en}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+          <label className="flex items-start gap-2.5 text-xs font-semibold text-slate-800 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={applyToExistingPlans}
+              onChange={(e) => setApplyToExistingPlans(e.target.checked)}
+              className="mt-0.5 rounded border-slate-300"
+            />
+            <span>
+              {t(
+                `تحديث عملة الباقات الحالية في الكتالوج لتطابق العملة الافتراضية (${defaultCurrency})`,
+                `Update existing plan catalog currency to match (${defaultCurrency})`,
+              )}
+            </span>
+          </label>
+          <p className="text-[11px] leading-relaxed text-slate-500 ps-6">
+            {t(
+              "ضمان العزل الكامل: الاشتراكات الحالية للشركات، وعروض الأسعار والفواتير التاريخية، وعملة نظام CRM الخاصة بكل شركة تبقى دون أي تغيير بنسبة 100%.",
+              "Strict Decoupling Guarantee: Existing subscriptions, historical quotations/invoices, and each company's own CRM currency remain 100% unchanged.",
+            )}
+          </p>
+        </div>
+
+        <div className="flex justify-end">
+          <button type="submit" disabled={savingCurrency} className="btn-primary btn-sm">
+            <Save className="w-4 h-4" />
+            <span>
+              {savingCurrency
+                ? t("جارٍ الحفظ…", "Saving…")
+                : t("حفظ إعدادات العملة", "Save Currency Settings")}
+            </span>
+          </button>
+        </div>
+      </form>
 
       {/* Grandfathering Assurance Banner */}
       <div className="rounded-2xl border border-blue-100 bg-blue-50/70 px-5 py-3.5 flex items-center gap-3 text-xs text-blue-900">
@@ -217,13 +422,17 @@ export default function PlansPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {plans.map((plan) => {
             const isActive = plan.is_active ?? plan.status === "ACTIVE";
-            const currency = plan.currency_code || plan.currency || "SAR";
-            const monthly = Number.parseFloat(
-              plan.monthly_price ?? String(plan.price_monthly_minor / 100),
-            ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            const yearly = Number.parseFloat(
-              plan.yearly_price ?? String(plan.price_annual_minor / 100),
-            ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const currency = plan.currency_code || plan.currency || defaultCurrency;
+            const monthlyFormatted = formatMoney(
+              plan.monthly_price ?? plan.price_monthly_minor / 100,
+              currency,
+              locale,
+            );
+            const yearlyFormatted = formatMoney(
+              plan.yearly_price ?? plan.price_annual_minor / 100,
+              currency,
+              locale,
+            );
 
             return (
               <article
@@ -248,13 +457,13 @@ export default function PlansPage() {
 
                   <div className="py-3 border-y border-slate-100 space-y-1">
                     <div className="flex items-baseline gap-1.5" dir="ltr">
-                      <span className="text-3xl font-bold text-[var(--primary)] tabular-nums">
-                        {monthly}
+                      <span className="text-2xl font-bold text-[var(--primary)] tabular-nums">
+                        {monthlyFormatted}
                       </span>
-                      <span className="text-sm font-semibold text-slate-500">{currency} / mo</span>
+                      <span className="text-xs font-semibold text-slate-500">/ mo</span>
                     </div>
                     <div className="text-xs text-slate-500 font-mono" dir="ltr">
-                      {yearly} {currency} / yr
+                      {yearlyFormatted} / yr
                     </div>
                   </div>
 
@@ -395,11 +604,14 @@ export default function PlansPage() {
                     value={form.currency_code}
                     onChange={(e) => setForm({ ...form, currency_code: e.target.value })}
                   >
-                    {CURRENCIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
+                    {planModalCurrencyOptions.map((c) => {
+                      const item = currencyCatalog.find((entry) => entry.code === c);
+                      return (
+                        <option key={c} value={c}>
+                          {c}{item ? ` — ${ar ? item.name_ar : item.name_en}` : ""}
+                        </option>
+                      );
+                    })}
                   </select>
                 </FormField>
               </div>

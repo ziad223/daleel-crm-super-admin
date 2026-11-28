@@ -22,7 +22,17 @@ import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { providerGet, type ApiError } from "@/lib/provider-api";
+import { formatProviderError, providerGet } from "@/lib/provider-api";
+import { formatMoney, type PlatformBrandIdentity } from "@/lib/format";
+
+type CurrencyBucket = {
+  currency_code: string;
+  paid_mrr: string;
+  paid_arr: string;
+  billed_in_period: string;
+  collected_in_period: string;
+  outstanding_invoices_total: string;
+};
 
 type ProviderReportPayload = {
   period: {
@@ -30,6 +40,11 @@ type ProviderReportPayload = {
     date_to: string;
     generated_at: string;
   };
+  currencies?: string[];
+  selected_currency?: string;
+  is_multi_currency?: boolean;
+  default_currency_code?: string;
+  by_currency?: Record<string, CurrencyBucket>;
   kpis: {
     paid_mrr: string;
     paid_arr: string;
@@ -41,18 +56,21 @@ type ProviderReportPayload = {
     grace_companies: number;
     demo_sandboxes: number;
     new_companies_in_period: number;
-    currency_code: string;
+    currency_code: string | null;
   };
   monthly_billing: Array<{
     month: string;
+    currency_code?: string | null;
     billed_total: string;
     collected_total: string;
+    by_currency?: Record<string, { billed_total: string; collected_total: string }>;
     new_paid_tenants: number;
   }>;
   plan_distribution: Array<{
     plan_id: string;
     code: string;
     name: string;
+    currency_code?: string;
     active_tenants: number;
     mrr_contribution: string;
     share_percent: number;
@@ -98,12 +116,8 @@ function presetRange(preset: Exclude<DatePreset, "custom">): { from: string; to:
   return { from: toIsoDate(new Date(now.getTime() - days * 86_400_000)), to };
 }
 
-function fmtMoney(val: string | number, currency: string): string {
-  const n = typeof val === "number" ? val : Number.parseFloat(val || "0");
-  return `${(Number.isFinite(n) ? n : 0).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })} ${currency}`;
+function fmtMoney(val: string | number, currency: string, locale: string): string {
+  return formatMoney(val, currency, locale);
 }
 
 export default function SuperAdminReportsPage() {
@@ -115,8 +129,13 @@ export default function SuperAdminReportsPage() {
   const [preset, setPreset] = useState<DatePreset>("30d");
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
+  const [selectedCurrency, setSelectedCurrency] = useState<string>("ALL");
 
   const [data, setData] = useState<ProviderReportPayload | null>(null);
+  const [brand, setBrand] = useState<PlatformBrandIdentity>({
+    brand_name_ar: "نضيد CRM",
+    brand_name_en: "Nadheed CRM",
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -124,30 +143,43 @@ export default function SuperAdminReportsPage() {
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(
-    async (opts?: { from?: string; to?: string; refresh?: boolean }) => {
+    async (opts?: { from?: string; to?: string; currency?: string; refresh?: boolean }) => {
       const f = opts?.from ?? dateFrom;
       const to = opts?.to ?? dateTo;
+      const curr = opts?.currency ?? selectedCurrency;
       setLoading(true);
       setError("");
       try {
         const qs = new URLSearchParams({ date_from: f, date_to: to });
+        if (curr && curr !== "ALL") qs.set("currency", curr);
         if (opts?.refresh) qs.set("refresh", "1");
 
-        const res = await providerGet<{ data: ProviderReportPayload }>(
-          `/api/v1/provider/reports/overview?${qs.toString()}`,
-        );
+        const [res, cmsRes] = await Promise.all([
+          providerGet<{ data: ProviderReportPayload }>(
+            `/api/v1/provider/reports/overview?${qs.toString()}`,
+          ),
+          providerGet<{ data: { cms?: { brand?: Partial<PlatformBrandIdentity> } } }>("/api/v1/super/marketing/cms").catch(() => null),
+        ]);
         setData(res.data);
+        const b = cmsRes?.data?.cms?.brand;
+        if (b?.brand_name_ar || b?.brand_name_en) {
+          setBrand({
+            brand_name_ar: b.brand_name_ar || "نضيد CRM",
+            brand_name_en: b.brand_name_en || "Nadheed CRM",
+          });
+        }
       } catch (caught) {
-        const err = caught as Partial<ApiError>;
         setError(
-          err?.message ||
-            t("تعذر تحميل تقارير إيرادات المنصة وصحة الاشتراكات.", "Unable to load SaaS executive reports."),
+          formatProviderError(caught, locale, {
+            ar: "تعذر تحميل تقارير إيرادات المنصة وصحة الاشتراكات.",
+            en: "Unable to load SaaS executive reports.",
+          }),
         );
       } finally {
         setLoading(false);
       }
     },
-    [dateFrom, dateTo, t],
+    [dateFrom, dateTo, selectedCurrency, locale],
   );
 
   useEffect(() => {
@@ -173,6 +205,11 @@ export default function SuperAdminReportsPage() {
     void load({ from: range.from, to: range.to });
   }
 
+  function applyCurrencyFilter(nextCurrency: string) {
+    setSelectedCurrency(nextCurrency);
+    void load({ currency: nextCurrency });
+  }
+
   async function handleExport(dataset: ProviderExportDataset) {
     setExportMenuOpen(false);
     setExporting(dataset);
@@ -184,6 +221,9 @@ export default function SuperAdminReportsPage() {
         date_to: dateTo,
         locale: ar ? "ar" : "en",
       });
+      if (selectedCurrency && selectedCurrency !== "ALL") {
+        qs.set("currency", selectedCurrency);
+      }
       const response = await fetch(`/api/v1/provider/reports/export?${qs.toString()}`, {
         credentials: "same-origin",
         cache: "no-store",
@@ -216,7 +256,19 @@ export default function SuperAdminReportsPage() {
     }
   }
 
-  const currency = data?.kpis.currency_code ?? "SAR";
+  const defaultCurrency = data?.default_currency_code ?? "SAR";
+  const isMultiCurrency = Boolean(data?.is_multi_currency && (data?.selected_currency ?? selectedCurrency) === "ALL");
+  const currency = data?.kpis.currency_code ?? defaultCurrency;
+  const availableCurrencies = useMemo(() => {
+    const set = new Set<string>(data?.currencies ?? [defaultCurrency]);
+    if (selectedCurrency !== "ALL") set.add(selectedCurrency);
+    return Array.from(set).sort();
+  }, [data?.currencies, defaultCurrency, selectedCurrency]);
+  const byCurrencyBuckets = useMemo(
+    () => (data?.by_currency ? Object.values(data.by_currency) : []),
+    [data?.by_currency],
+  );
+  const brandTitle = ar ? brand.brand_name_ar : brand.brand_name_en;
   const maxBillingVal = useMemo(() => {
     const vals = (data?.monthly_billing ?? []).flatMap((m) => [
       Number.parseFloat(m.billed_total || "0"),
@@ -262,7 +314,7 @@ export default function SuperAdminReportsPage() {
         <div className="p-5 flex items-start justify-between gap-4">
           <div className="text-start">
             <h1 className="text-xl font-bold text-slate-900">
-              {t("نضيد CRM — التقرير التنفيذي للإدارة العليا", "Nadheed CRM — Super Admin SaaS Executive Report")}
+              {t(`${brandTitle} — التقرير التنفيذي للإدارة العليا`, `${brandTitle} — Super Admin SaaS Executive Report`)}
             </h1>
             <p className="text-xs text-slate-600 mt-1">
               {t(
@@ -399,6 +451,24 @@ export default function SuperAdminReportsPage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
+            <label htmlFor="report-currency-filter" className="text-xs font-semibold text-slate-500">
+              {t("العملة:", "Currency:")}
+            </label>
+            <select
+              id="report-currency-filter"
+              value={selectedCurrency}
+              onChange={(e) => applyCurrencyFilter(e.target.value)}
+              className="input py-1.5 text-xs font-mono w-auto"
+            >
+              <option value="ALL">{t("جميع العملات (مفصولة)", "All Currencies (Separated)")}</option>
+              {availableCurrencies.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
             <label className="text-xs font-semibold text-slate-500">{t("من:", "From:")}</label>
             <input
               type="date"
@@ -453,28 +523,81 @@ export default function SuperAdminReportsPage() {
         </div>
       ) : data ? (
         <>
+          {/* Multi-Currency Separation Banner */}
+          {isMultiCurrency && (
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/75 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-blue-950">
+              <div className="flex items-center gap-2.5">
+                <Coins className="w-4 h-4 text-blue-700 shrink-0" />
+                <span>
+                  {t(
+                    "تقرير متعدد العملات: يتم عرض المبالغ مفصولة لكل عملة دون جمع عملات مختلفة معًا. اختر عملة محددة لعرض إجمالياتها والرسوم البيانية بشكل منفرد.",
+                    "Multi-Currency View: Monetary totals are displayed separately per currency (never summed across currencies). Pick a single currency to focus charts and totals.",
+                  )}
+                </span>
+              </div>
+              <div className="no-print flex flex-wrap items-center gap-1.5">
+                {availableCurrencies.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => applyCurrencyFilter(c)}
+                    className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-[11px] font-mono font-bold text-blue-800 hover:bg-blue-100 cursor-pointer"
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Financial & Tenant KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
               className="print-card"
               label={t("الإيراد الشهري المتكرر (Paid MRR)", "Paid MRR")}
-              value={fmtMoney(data.kpis.paid_mrr, currency)}
+              value={
+                isMultiCurrency
+                  ? byCurrencyBuckets
+                      .map((b) => fmtMoney(b.paid_mrr, b.currency_code, locale))
+                      .join(" · ")
+                  : fmtMoney(data.kpis.paid_mrr, currency, locale)
+              }
               tone="primary"
               icon={<TrendingUp className="h-5 w-5" />}
-              subtitle={`ARR: ${fmtMoney(data.kpis.paid_arr, currency)}`}
+              subtitle={
+                isMultiCurrency
+                  ? `ARR: ${byCurrencyBuckets.map((b) => fmtMoney(b.paid_arr, b.currency_code, locale)).join(" · ")}`
+                  : `ARR: ${fmtMoney(data.kpis.paid_arr, currency, locale)}`
+              }
             />
             <StatCard
               className="print-card"
               label={t("فواتير الفترة المحصّلة", "Collected in Period")}
-              value={fmtMoney(data.kpis.collected_in_period, currency)}
+              value={
+                isMultiCurrency
+                  ? byCurrencyBuckets
+                      .map((b) => fmtMoney(b.collected_in_period, b.currency_code, locale))
+                      .join(" · ")
+                  : fmtMoney(data.kpis.collected_in_period, currency, locale)
+              }
               tone="emerald"
               icon={<Coins className="h-5 w-5" />}
-              subtitle={`${t("المفوتر:", "Billed:")} ${fmtMoney(data.kpis.billed_in_period, currency)}`}
+              subtitle={
+                isMultiCurrency
+                  ? `${t("المفوتر:", "Billed:")} ${byCurrencyBuckets.map((b) => fmtMoney(b.billed_in_period, b.currency_code, locale)).join(" · ")}`
+                  : `${t("المفوتر:", "Billed:")} ${fmtMoney(data.kpis.billed_in_period, currency, locale)}`
+              }
             />
             <StatCard
               className="print-card"
               label={t("مستحقات اشتراكات مفتوحة", "Outstanding Receivables")}
-              value={fmtMoney(data.kpis.outstanding_invoices_total, currency)}
+              value={
+                isMultiCurrency
+                  ? byCurrencyBuckets
+                      .map((b) => fmtMoney(b.outstanding_invoices_total, b.currency_code, locale))
+                      .join(" · ")
+                  : fmtMoney(data.kpis.outstanding_invoices_total, currency, locale)
+              }
               tone="amber"
               icon={<Coins className="h-5 w-5" />}
               subtitle={t("غير محصّلة (غير شامل Demo)", "Unpaid B2B invoices (excl. Demo)")}
@@ -495,6 +618,11 @@ export default function SuperAdminReportsPage() {
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   {t("الفوترة والتحصيل الشهري للاشتراكات", "Monthly Subscription Billing & Collections")}
+                  {isMultiCurrency && (
+                    <span className="ms-2 inline-flex items-center rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-mono text-blue-800">
+                      {t(`الرسم يعرض ${defaultCurrency}`, `Chart slice: ${defaultCurrency}`)}
+                    </span>
+                  )}
                 </h2>
                 <p className="text-xs text-slate-500">
                   {t(
@@ -524,12 +652,18 @@ export default function SuperAdminReportsPage() {
                   const col = Number.parseFloat(m.collected_total || "0");
                   const bh = Math.max(4, Math.round((billed / maxBillingVal) * 140));
                   const ch = Math.max(4, Math.round((col / maxBillingVal) * 140));
+                  const tooltipSummary =
+                    isMultiCurrency && m.by_currency && Object.keys(m.by_currency).length > 0
+                      ? Object.entries(m.by_currency)
+                          .map(([c, v]) => `${fmtMoney(v.billed_total, c, locale)} / ${fmtMoney(v.collected_total, c, locale)}`)
+                          .join(" | ")
+                      : `${fmtMoney(billed, currency, locale)} / ${fmtMoney(col, currency, locale)}`;
 
                   return (
                     <div
                       key={m.month}
                       className="flex flex-col items-center gap-2 text-center"
-                      title={`${m.month}: ${fmtMoney(billed, currency)} / ${fmtMoney(col, currency)} (${m.new_paid_tenants} new)`}
+                      title={`${m.month}: ${tooltipSummary} (${m.new_paid_tenants} new)`}
                     >
                       <div className="h-[148px] w-full flex items-end justify-center gap-1.5 border-b border-slate-100 pb-1">
                         <div className="w-4 rounded-t-md bg-blue-700" style={{ height: `${bh}px` }} />
@@ -560,34 +694,37 @@ export default function SuperAdminReportsPage() {
                 <EmptyState title={t("لا توجد باقات مسجلة", "No plans configured")} />
               ) : (
                 <div className="space-y-3.5">
-                  {data.plan_distribution.map((plan) => (
-                    <div key={plan.plan_id} className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <div>
-                          <span className="font-bold text-slate-900">{plan.name}</span>{" "}
-                          <span dir="ltr" className="font-mono text-slate-400">
-                            ({plan.code})
-                          </span>
+                  {data.plan_distribution.map((plan) => {
+                    const planCurr = plan.currency_code || currency;
+                    return (
+                      <div key={`${plan.plan_id}-${planCurr}`} className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <div>
+                            <span className="font-bold text-slate-900">{plan.name}</span>{" "}
+                            <span dir="ltr" className="font-mono text-slate-400">
+                              ({plan.code})
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2.5 tabular-nums">
+                            <StatusBadge
+                              variant="info"
+                              label={`${plan.active_tenants} ${t("شركة", "tenants")}`}
+                            />
+                            <span dir="ltr" className="font-bold text-slate-900">
+                              {fmtMoney(plan.mrr_contribution, planCurr, locale)}
+                            </span>
+                            <span className="text-slate-500 font-semibold">({plan.share_percent}%)</span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2.5 tabular-nums">
-                          <StatusBadge
-                            variant="info"
-                            label={`${plan.active_tenants} ${t("شركة", "tenants")}`}
+                        <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-blue-600"
+                            style={{ width: `${Math.max(plan.active_tenants > 0 ? 6 : 0, plan.share_percent)}%` }}
                           />
-                          <span dir="ltr" className="font-bold text-slate-900">
-                            {fmtMoney(plan.mrr_contribution, currency)}
-                          </span>
-                          <span className="text-slate-500 font-semibold">({plan.share_percent}%)</span>
                         </div>
                       </div>
-                      <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-blue-600"
-                          style={{ width: `${Math.max(plan.active_tenants > 0 ? 6 : 0, plan.share_percent)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -735,7 +872,7 @@ export default function SuperAdminReportsPage() {
 
           {/* Print Footer */}
           <div className="print-only mt-6 pt-3 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
-            <span>{t("منصة دليل CRM — تقرير تنفيذي سري لإدارة المنصة", "Daleel CRM Platform — Confidential Executive Report")}</span>
+            <span>{t(`${brandTitle} — تقرير تنفيذي سري لإدارة المنصة`, `${brandTitle} — Confidential Executive Report`)}</span>
             <span dir="ltr">Zero-PII Control Plane</span>
           </div>
         </>

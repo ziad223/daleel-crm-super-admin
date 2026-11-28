@@ -17,7 +17,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
+import {
+  DEFAULT_SUPPORTED_CURRENCIES,
+  formatMoney,
+  type ProviderCurrencySettings,
+} from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -50,6 +55,7 @@ type QuotationSummary = {
 
 type QuotationsMeta = {
   total: number;
+  default_currency_code?: string;
   summary?: {
     total: number;
     draft: number;
@@ -58,6 +64,18 @@ type QuotationsMeta = {
     converted: number;
     active_pipeline_amount: string;
   };
+  summary_by_currency?: Record<
+    string,
+    {
+      currency_code: string;
+      total: number;
+      draft: number;
+      sent: number;
+      accepted: number;
+      converted: number;
+      active_pipeline_amount: string;
+    }
+  >;
 };
 
 type CompanyOption = {
@@ -104,6 +122,8 @@ export default function ProviderQuotationsPage() {
   const [meta, setMeta] = useState<QuotationsMeta>({ total: 0 });
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [plans, setPlans] = useState<PlanOption[]>([]);
+  const [defaultCurrency, setDefaultCurrency] = useState("SAR");
+  const [supportedCurrencies, setSupportedCurrencies] = useState<string[]>(DEFAULT_SUPPORTED_CURRENCIES);
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -143,7 +163,7 @@ export default function ProviderQuotationsPage() {
       if (search.trim()) params.set("q", search.trim());
       if (statusFilter) params.set("status", statusFilter);
 
-      const [quotesRes, compsRes, plansRes] = await Promise.all([
+      const [quotesRes, compsRes, plansRes, currRes] = await Promise.all([
         providerGet<{ data: QuotationSummary[]; meta: QuotationsMeta }>(
           `/api/v1/provider/quotations?${params.toString()}`,
         ),
@@ -153,19 +173,30 @@ export default function ProviderQuotationsPage() {
         providerGet<{ data: PlanOption[] }>("/api/v1/provider/plans").catch(() => ({
           data: [] as PlanOption[],
         })),
+        providerGet<{ data: ProviderCurrencySettings }>("/api/v1/super/settings/currency").catch(() => null),
       ]);
 
       setItems(quotesRes.data ?? []);
       setMeta(quotesRes.meta ?? { total: 0 });
       setCompanies(compsRes.data ?? []);
       setPlans(plansRes.data ?? []);
+      const nextDefault =
+        currRes?.data?.default_currency_code || quotesRes.meta?.default_currency_code || "SAR";
+      setDefaultCurrency(nextDefault);
+      if (Array.isArray(currRes?.data?.supported_currencies) && currRes.data.supported_currencies.length > 0) {
+        setSupportedCurrencies(currRes.data.supported_currencies);
+      }
     } catch (err) {
-      const e = err as ApiError;
-      toast.error(e.message || t("تعذر تحميل عروض الأسعار.", "Failed to load quotations."));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر تحميل عروض الأسعار.",
+          en: "Failed to load quotations.",
+        }),
+      );
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, t]);
+  }, [search, statusFilter, locale]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 180);
@@ -183,7 +214,7 @@ export default function ProviderQuotationsPage() {
     setPlanId(firstPlan?.id ?? "");
     setBillingCycle("YEARLY");
     setDurationDays("365");
-    setCurrencyCode(firstPlan?.currency_code ?? "SAR");
+    setCurrencyCode(firstPlan?.currency_code ?? defaultCurrency);
     setDiscountAmount("0");
     setTaxRatePercent("15");
     const next14 = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
@@ -300,8 +331,12 @@ export default function ProviderQuotationsPage() {
       setIsBuilderOpen(false);
       router.push(`/dashboard/billing/quotations/${res.data.id}`);
     } catch (err) {
-      const apiErr = err as ApiError;
-      toast.error(apiErr.message || t("تعذر حفظ عرض السعر.", "Failed to create quotation."));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر حفظ عرض السعر.",
+          en: "Failed to create quotation.",
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -316,20 +351,20 @@ export default function ProviderQuotationsPage() {
     active_pipeline_amount: "0.00",
   };
 
-  const uniqueCurrencies = Array.from(
-    new Set(items.map((q) => (q.currency_code || "").trim().toUpperCase()).filter(Boolean)),
+  const currencyOptions = Array.from(
+    new Set([...supportedCurrencies, ...(currencyCode ? [currencyCode] : [])]),
   );
-  const pipelineCurrency = uniqueCurrencies.length === 1 ? uniqueCurrencies[0] : uniqueCurrencies.length === 0 ? "SAR" : null;
-  const activePipelineDisplay = pipelineCurrency
-    ? `${Number.parseFloat(summary.active_pipeline_amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${pipelineCurrency}`
-    : uniqueCurrencies
-        .map((curr) => {
-          const sum = items
-            .filter((q) => q.currency_code.toUpperCase() === curr && ["DRAFT", "SENT", "ACCEPTED"].includes(q.status))
-            .reduce((acc, q) => acc + (Number.parseFloat(q.total_amount) || 0), 0);
-          return `${sum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${curr}`;
-        })
-        .join(" · ");
+
+  const summaryByCurrencyEntries = meta.summary_by_currency
+    ? Object.values(meta.summary_by_currency)
+    : [];
+  const activePipelineDisplay =
+    summaryByCurrencyEntries.length > 0
+      ? summaryByCurrencyEntries
+          .filter((entry) => Number.parseFloat(entry.active_pipeline_amount) > 0 || summaryByCurrencyEntries.length === 1)
+          .map((entry) => formatMoney(entry.active_pipeline_amount, entry.currency_code, locale))
+          .join(" · ") || formatMoney(0, defaultCurrency, locale)
+      : formatMoney(summary.active_pipeline_amount, defaultCurrency, locale);
 
   return (
     <section className="space-y-6">
@@ -461,7 +496,7 @@ export default function ProviderQuotationsPage() {
                       </div>
                     </td>
                     <td className="px-5 py-3.5 font-mono font-bold text-slate-900" dir="ltr">
-                      {Number.parseFloat(q.total_amount).toLocaleString()} {q.currency_code}
+                      {formatMoney(q.total_amount, q.currency_code, locale)}
                     </td>
                     <td className="px-5 py-3.5 text-slate-600">
                       {q.valid_until ?? "—"}
@@ -762,11 +797,12 @@ export default function ProviderQuotationsPage() {
           {/* Totals & Tax */}
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end rounded-xl bg-slate-50 border border-slate-200 p-4">
             <FormField label={t("العملة", "Currency")} htmlFor="qb-curr">
-              <select id="qb-curr" className="input bg-white" value={currencyCode} onChange={(e) => setCurrencyCode(e.target.value)}>
-                <option value="SAR">SAR</option>
-                <option value="USD">USD</option>
-                <option value="AED">AED</option>
-                <option value="EGP">EGP</option>
+              <select id="qb-curr" className="input bg-white font-mono" value={currencyCode} onChange={(e) => setCurrencyCode(e.target.value)}>
+                {currencyOptions.map((curr) => (
+                  <option key={curr} value={curr}>
+                    {curr}
+                  </option>
+                ))}
               </select>
             </FormField>
             <FormField label={t("قيمة الخصم", "Discount Amount")} htmlFor="qb-disc">
@@ -778,7 +814,7 @@ export default function ProviderQuotationsPage() {
             <div className="rounded-xl bg-slate-900 text-white p-3 text-end">
               <div className="text-[11px] text-slate-300">{t("الإجمالي شامل الضريبة", "Grand Total")}</div>
               <div className="text-lg font-bold font-mono" dir="ltr">
-                {totals.grand.toFixed(2)} {currencyCode}
+                {formatMoney(totals.grand, currencyCode, locale)}
               </div>
             </div>
           </div>

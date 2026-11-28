@@ -16,8 +16,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
-import { enumLabel, formatMoney } from "@/lib/format";
+import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
+import {
+  DEFAULT_SUPPORTED_CURRENCIES,
+  enumLabel,
+  formatMoney,
+  type ProviderCurrencySettings,
+} from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -45,6 +50,7 @@ type InvoiceSummary = {
 
 type InvoicesMeta = {
   total: number;
+  default_currency_code?: string;
   summary?: {
     total: number;
     paid_count: number;
@@ -52,6 +58,17 @@ type InvoicesMeta = {
     outstanding_amount: string;
     collected_amount: string;
   };
+  summary_by_currency?: Record<
+    string,
+    {
+      currency_code: string;
+      total: number;
+      paid_count: number;
+      overdue_count: number;
+      outstanding_amount: string;
+      collected_amount: string;
+    }
+  >;
 };
 
 type CompanyOption = { id: string; display_name: string; slug: string };
@@ -74,6 +91,8 @@ export default function ProviderInvoicesPage() {
   const [meta, setMeta] = useState<InvoicesMeta>({ total: 0 });
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [plans, setPlans] = useState<PlanOption[]>([]);
+  const [defaultCurrency, setDefaultCurrency] = useState("SAR");
+  const [supportedCurrencies, setSupportedCurrencies] = useState<string[]>(DEFAULT_SUPPORTED_CURRENCIES);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -102,7 +121,7 @@ export default function ProviderInvoicesPage() {
       if (search.trim()) params.set("q", search.trim());
       if (statusFilter) params.set("status", statusFilter);
 
-      const [invRes, compRes, planRes] = await Promise.all([
+      const [invRes, compRes, planRes, currRes] = await Promise.all([
         providerGet<{ data: InvoiceSummary[]; meta: InvoicesMeta }>(
           `/api/v1/provider/invoices?${params.toString()}`,
         ),
@@ -112,18 +131,30 @@ export default function ProviderInvoicesPage() {
         providerGet<{ data: PlanOption[] }>("/api/v1/provider/plans").catch(() => ({
           data: [] as PlanOption[],
         })),
+        providerGet<{ data: ProviderCurrencySettings }>("/api/v1/super/settings/currency").catch(() => null),
       ]);
 
       setItems(invRes.data ?? []);
       setMeta(invRes.meta ?? { total: 0 });
       setCompanies(compRes.data ?? []);
       setPlans(planRes.data ?? []);
+      const nextDefault =
+        currRes?.data?.default_currency_code || invRes.meta?.default_currency_code || "SAR";
+      setDefaultCurrency(nextDefault);
+      if (Array.isArray(currRes?.data?.supported_currencies) && currRes.data.supported_currencies.length > 0) {
+        setSupportedCurrencies(currRes.data.supported_currencies);
+      }
     } catch (err) {
-      toast.error((err as ApiError).message || t("تعذر تحميل فواتير الاشتراكات.", "Failed to load invoices."));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر تحميل فواتير الاشتراكات.",
+          en: "Failed to load invoices.",
+        }),
+      );
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, t]);
+  }, [search, statusFilter, locale]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 180);
@@ -137,7 +168,7 @@ export default function ProviderInvoicesPage() {
     setPlanId(firstPlan?.id ?? "");
     setBillingCycle("YEARLY");
     setDurationDays("365");
-    setCurrencyCode(firstPlan?.currency_code ?? "SAR");
+    setCurrencyCode(firstPlan?.currency_code ?? defaultCurrency);
     setTaxRatePercent("15");
     setDiscountAmount("0");
     setDueDate(new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
@@ -180,7 +211,12 @@ export default function ProviderInvoicesPage() {
       setIsModalOpen(false);
       router.push(`/dashboard/billing/invoices/${res.data.id}`);
     } catch (err) {
-      toast.error((err as ApiError).message || t("تعذر إصدار الفاتورة.", "Failed to create invoice."));
+      toast.error(
+        formatProviderError(err, locale, {
+          ar: "تعذر إصدار الفاتورة.",
+          en: "Failed to create invoice.",
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -194,30 +230,27 @@ export default function ProviderInvoicesPage() {
     collected_amount: "0.00",
   };
 
-  const uniqueCurrencies = Array.from(
-    new Set(items.map((inv) => (inv.currency_code || "").trim().toUpperCase()).filter(Boolean)),
+  const currencyOptions = Array.from(
+    new Set([...supportedCurrencies, ...(currencyCode ? [currencyCode] : [])]),
   );
-  const singleCurrency = uniqueCurrencies.length === 1 ? uniqueCurrencies[0] : uniqueCurrencies.length === 0 ? "SAR" : null;
-  const collectedDisplay = singleCurrency
-    ? formatMoney(summary.collected_amount, singleCurrency, locale)
-    : uniqueCurrencies
-        .map((curr) => {
-          const sum = items
-            .filter((i) => i.currency_code.toUpperCase() === curr)
-            .reduce((acc, i) => acc + (Number.parseFloat(i.paid_amount) || 0), 0);
-          return formatMoney(sum, curr, locale);
-        })
-        .join(" · ");
-  const outstandingDisplay = singleCurrency
-    ? formatMoney(summary.outstanding_amount, singleCurrency, locale)
-    : uniqueCurrencies
-        .map((curr) => {
-          const sum = items
-            .filter((i) => i.currency_code.toUpperCase() === curr && i.status !== "VOID")
-            .reduce((acc, i) => acc + (Number.parseFloat(i.balance_due) || 0), 0);
-          return formatMoney(sum, curr, locale);
-        })
-        .join(" · ");
+
+  const summaryByCurrencyEntries = meta.summary_by_currency
+    ? Object.values(meta.summary_by_currency)
+    : [];
+  const collectedDisplay =
+    summaryByCurrencyEntries.length > 0
+      ? summaryByCurrencyEntries
+          .filter((entry) => Number.parseFloat(entry.collected_amount) > 0 || summaryByCurrencyEntries.length === 1)
+          .map((entry) => formatMoney(entry.collected_amount, entry.currency_code, locale))
+          .join(" · ") || formatMoney(0, defaultCurrency, locale)
+      : formatMoney(summary.collected_amount, defaultCurrency, locale);
+  const outstandingDisplay =
+    summaryByCurrencyEntries.length > 0
+      ? summaryByCurrencyEntries
+          .filter((entry) => Number.parseFloat(entry.outstanding_amount) > 0 || summaryByCurrencyEntries.length === 1)
+          .map((entry) => formatMoney(entry.outstanding_amount, entry.currency_code, locale))
+          .join(" · ") || formatMoney(0, defaultCurrency, locale)
+      : formatMoney(summary.outstanding_amount, defaultCurrency, locale);
 
   return (
     <section className="space-y-6">
@@ -405,6 +438,7 @@ export default function ProviderInvoicesPage() {
                   setPlanId(e.target.value);
                   const found = plans.find((p) => p.id === e.target.value);
                   if (found) {
+                    if (found.currency_code) setCurrencyCode(found.currency_code);
                     const price = billingCycle === "YEARLY" ? found.yearly_price ?? "0" : found.monthly_price ?? "0";
                     setLines([{ item_type: "PLAN", description: `${found.display_name} (${billingCycle})`, quantity: "1", unit_price: String(price) }]);
                   }
@@ -420,7 +454,7 @@ export default function ProviderInvoicesPage() {
             </FormField>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <FormField label={t("الدورة", "Cycle")} htmlFor="di-cycle">
               <select
                 id="di-cycle"
@@ -431,6 +465,20 @@ export default function ProviderInvoicesPage() {
                 <option value="MONTHLY">MONTHLY</option>
                 <option value="YEARLY">YEARLY</option>
                 <option value="CUSTOM">CUSTOM</option>
+              </select>
+            </FormField>
+            <FormField label={t("العملة", "Currency")} htmlFor="di-curr">
+              <select
+                id="di-curr"
+                className="input font-mono"
+                value={currencyCode}
+                onChange={(e) => setCurrencyCode(e.target.value)}
+              >
+                {currencyOptions.map((curr) => (
+                  <option key={curr} value={curr}>
+                    {curr}
+                  </option>
+                ))}
               </select>
             </FormField>
             <FormField label={t("المدة بالأيام", "Duration Days")} htmlFor="di-days">

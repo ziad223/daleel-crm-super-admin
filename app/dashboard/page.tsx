@@ -21,6 +21,7 @@ import {
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useData } from "@/lib/context/DataContext";
 import { providerGet } from "@/lib/provider-api";
+import { formatMoney, type ProviderCurrencySettings } from "@/lib/format";
 import DemoSandboxModal from "@/components/modals/DemoSandboxModal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard, type StatCardTone } from "@/components/ui/StatCard";
@@ -40,6 +41,7 @@ type Summary = {
   companies_by_status: Record<string, number> | null;
   demo_sandboxes?: { total: number; active: number; suspended: number } | null;
   paid_mrr_by_currency?: Record<string, number>;
+  default_currency_code?: string;
   expiring_soon?: {
     within_7_days: number;
     within_14_days: number;
@@ -55,6 +57,7 @@ export default function SuperAdminDashboard() {
   const ar = locale === "ar";
   const { setShowAddCompanyModal } = useData();
   const [data, setData] = useState<Summary | null>(null);
+  const [defaultCurrency, setDefaultCurrency] = useState("SAR");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showDemoModal, setShowDemoModal] = useState(false);
@@ -63,8 +66,14 @@ export default function SuperAdminDashboard() {
     setLoading(true);
     setError("");
     try {
-      const body = await providerGet<{ data: Summary }>("/api/v1/super/dashboard");
+      const [body, currBody] = await Promise.all([
+        providerGet<{ data: Summary }>("/api/v1/super/dashboard"),
+        providerGet<{ data: ProviderCurrencySettings }>("/api/v1/super/settings/currency").catch(() => null),
+      ]);
       setData(body.data);
+      const resolvedDefault =
+        currBody?.data?.default_currency_code || body.data.default_currency_code || "SAR";
+      setDefaultCurrency(resolvedDefault);
     } catch {
       setError(
         ar
@@ -84,11 +93,11 @@ export default function SuperAdminDashboard() {
   }, [load]);
 
   const companies = data?.companies_by_status;
-  const mrrLabel = data?.paid_mrr_by_currency
-    ? Object.entries(data.paid_mrr_by_currency)
-        .map(([curr, amt]) => `${amt.toLocaleString()} ${curr}`)
-        .join(" · ") || "0 SAR"
-    : "0 SAR";
+  const mrrEntries = data?.paid_mrr_by_currency ? Object.entries(data.paid_mrr_by_currency) : [];
+  const mrrLabel =
+    mrrEntries.length > 0
+      ? mrrEntries.map(([curr, amt]) => formatMoney(amt, curr, locale)).join(" · ")
+      : formatMoney(0, defaultCurrency, locale);
 
   const cards: Array<{
     label: string;
