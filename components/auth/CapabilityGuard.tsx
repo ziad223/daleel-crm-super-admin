@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useProviderAuthz } from "./ProviderAuthorizationProvider";
+import { approvalCapabilities, inquiryCapabilities } from "@/lib/providerNavigation";
 
 export const providerRouteCapabilities: Record<string, string[]> = {
   "/dashboard/companies": ["company.provision", "company.lifecycle.manage", "company.subscription.manage"],
@@ -12,12 +13,12 @@ export const providerRouteCapabilities: Record<string, string[]> = {
   "/dashboard/billing/quotations": ["billing.view", "billing.manage", "company.subscription.manage", "plans.manage"],
   "/dashboard/billing/invoices": ["billing.view", "billing.manage", "company.subscription.manage", "plans.manage"],
   "/dashboard/marketing": ["marketing.manage", "plans.manage", "company.subscription.manage"],
-  "/dashboard/marketing/inquiries": ["marketing.manage", "plans.manage", "company.subscription.manage", "company.provision"],
+  "/dashboard/marketing/inquiries": inquiryCapabilities,
   "/dashboard/tickets": ["support.manage"],
   "/dashboard/broadcasts": ["broadcasts.manage"],
   "/dashboard/reports": ["reports.view", "company.subscription.manage", "plans.manage", "company.provision", "company.lifecycle.manage"],
   "/dashboard/users": ["provider.team.manage"],
-  "/dashboard/approvals": ["provider.approval.review", "company.provision"],
+  "/dashboard/approvals": approvalCapabilities,
   "/dashboard/audit-logs": ["audit.view", "provider.approval.review", "provider.team.manage", "company.lifecycle.manage"],
   "/dashboard/security": ["security.manage", "provider.team.manage"],
 };

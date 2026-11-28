@@ -233,7 +233,7 @@ export default function ProviderTeamPage() {
                 const isSelf = me !== null && member.id === me.id;
                 return (
                   <tr key={member.id}>
-                    <td className="text-start"><div className="flex items-center gap-1.5 font-bold">{member.display_name || member.email.split("@")[0]}{member.is_root && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 text-xs text-amber-800"><Crown className="h-3 w-3" />Root</span>}</div><div dir="ltr" className="text-xs text-slate-500">
+                    <td className="text-start"><div className="flex items-center gap-1.5 font-bold">{member.display_name || member.email.split("@")[0]}{member.is_root && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 text-xs text-amber-800"><Crown className="h-3 w-3" />{ar ? "مدير جذري" : "Root"}</span>}</div><div dir="ltr" className="text-xs text-slate-500">
                       {member.email}</div>
                     </td>
                     <td>

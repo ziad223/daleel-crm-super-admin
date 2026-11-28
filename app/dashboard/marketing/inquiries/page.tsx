@@ -28,6 +28,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { cn } from "@/lib/utils";
+import { useProviderAuthz } from "@/components/auth/ProviderAuthorizationProvider";
 
 type InquiryStatus = "NEW" | "CONTACTED" | "QUALIFIED" | "DEMO_CREATED" | "QUOTED" | "CLOSED" | "SPAM";
 type InquiryType = "CONTACT" | "DEMO_REQUEST" | "PRICING" | "PARTNERSHIP";
@@ -125,6 +126,8 @@ const STATUS_LABELS: Record<InquiryStatus, { ar: string; en: string }> = {
 export default function MarketingInquiriesPage() {
   const { locale } = useLanguage();
   const isAr = locale === "ar";
+  const { hasAny } = useProviderAuthz();
+  const canProvisionDemo = hasAny(["company.provision", "company.subscription.manage"]);
 
   const [inquiries, setInquiries] = useState<MarketingInquiry[]>([]);
   const [summary, setSummary] = useState<InquiriesSummary>({ total: 0, new: 0, contacted: 0, qualified: 0, converted: 0 });
@@ -675,7 +678,7 @@ export default function MarketingInquiriesPage() {
                     <span>{isAr ? "تم إنشاء الديمو — فتح الشركة" : "Demo Created — Open Company"}</span>
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
-                ) : (
+                ) : canProvisionDemo ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -687,7 +690,7 @@ export default function MarketingInquiriesPage() {
                     <Rocket className="h-4 w-4" />
                     {isAr ? "إنشاء بيئة تجريبية / ديمو فوراً" : "Launch Demo / Trial"}
                   </button>
-                )}
+                ) : null}
 
                 {selected.converted_quotation_id ? (
                   <Link
@@ -714,7 +717,7 @@ export default function MarketingInquiriesPage() {
               </div>
 
               {/* Inline Demo Launch Form */}
-              {showDemoForm && !selected.converted_tenant_id && (
+              {canProvisionDemo && showDemoForm && !selected.converted_tenant_id && (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
                   <h4 className="text-xs font-bold text-emerald-900">
                     {isAr ? "إعدادات البيئة التجريبية الفورية" : "Quick Demo Provisioning Options"}

@@ -31,6 +31,8 @@ export default function SubscriptionsPage() {
   const ar = useLanguage().locale === "ar";
   const [companies, setCompanies] = useState<Company[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [plansLoaded, setPlansLoaded] = useState(false);
+  const [plansError, setPlansError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -48,22 +50,35 @@ export default function SubscriptionsPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    try {
-      const [cBody, pBody] = await Promise.all([
-        providerGet<{ data: Company[] }>("/api/v1/super/companies"),
-        providerGet<{ data: Plan[] }>("/api/v1/super/plans").catch(() => ({
-          data: [] as Plan[],
-        })),
-      ]);
-      setCompanies(cBody.data);
-      setPlans(pBody.data);
-    } catch {
+    setErrorMsg("");
+    setPlansLoaded(false);
+    setPlansError(false);
+    const [companyResult, planResult] = await Promise.allSettled([
+      providerGet<{ data: Company[] }>("/api/v1/super/companies"),
+      providerGet<{ data: Plan[] }>("/api/v1/super/plans"),
+    ]);
+    if (companyResult.status === "fulfilled") {
+      setCompanies(companyResult.value.data);
+      setForm(current => companyResult.value.data.some(company => company.id === current.tenant)
+        ? current : { ...current, tenant: "" });
+    } else {
+      setCompanies([]);
+      setForm(current => ({ ...current, tenant: "" }));
       setErrorMsg(
         ar ? "تعذر تحميل بيانات الاشتراكات." : "Unable to load subscriptions.",
       );
-    } finally {
-      setLoading(false);
     }
+    if (planResult.status === "fulfilled" && Array.isArray(planResult.value.data)) {
+      setPlans(planResult.value.data);
+      setForm(current => planResult.value.data.some(plan => plan.id === current.plan_id)
+        ? current : { ...current, plan_id: "" });
+      setPlansLoaded(true);
+    } else {
+      setPlans([]);
+      setForm(current => ({ ...current, plan_id: "" }));
+      setPlansError(true);
+    }
+    setLoading(false);
   }, [ar]);
 
   useEffect(() => {
@@ -72,7 +87,7 @@ export default function SubscriptionsPage() {
 
   async function assign(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !plansLoaded || !form.tenant || !form.plan_id) return;
     setBusy(true);
     setErrorMsg("");
     setSuccessMsg("");
@@ -114,7 +129,7 @@ export default function SubscriptionsPage() {
 
   async function quickAction(mode: "renew" | "change") {
     if (busy || !form.tenant) return;
-    if (mode === "change" && !form.plan_id) return;
+    if (mode === "change" && (!plansLoaded || !form.plan_id)) return;
     setBusy(true);
     setErrorMsg("");
     setSuccessMsg("");
@@ -188,6 +203,16 @@ export default function SubscriptionsPage() {
         </div>
       )}
 
+      {plansError && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+          <AlertCircle className="h-5 w-5 shrink-0" />
+          <span className="flex-1 font-medium">{ar ? "تعذر تحميل الباقات. أعد المحاولة قبل تعيين الاشتراك أو تغيير الباقة." : "Plans could not be loaded. Retry before assigning a subscription or changing its plan."}</span>
+          <button type="button" disabled={loading} onClick={() => void load()} className="btn-outline">
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />{ar ? "إعادة المحاولة" : "Retry"}
+          </button>
+        </div>
+      )}
+
       {successMsg && (
         <div
           role="status"
@@ -231,6 +256,7 @@ export default function SubscriptionsPage() {
             <select
               id="sub-plan"
               required
+              disabled={!plansLoaded || loading}
               className="input"
               value={form.plan_id}
               onChange={(event) => setForm({ ...form, plan_id: event.target.value })}
@@ -322,13 +348,13 @@ export default function SubscriptionsPage() {
           </button>
           <button
             type="button"
-            disabled={busy || !form.tenant || !form.plan_id}
+            disabled={busy || !plansLoaded || !form.tenant || !form.plan_id}
             className="btn-outline"
             onClick={() => void quickAction("change")}
           >
             {ar ? "تغيير الباقة فقط" : "Change Plan Only"}
           </button>
-          <button type="submit" disabled={busy} className="btn-primary">
+          <button type="submit" disabled={busy || !plansLoaded || !form.tenant || !form.plan_id} className="btn-primary">
             {busy ? (ar ? "جارٍ الحفظ…" : "Saving…") : ar ? "حفظ وتفعيل الاشتراك" : "Save Subscription"}
           </button>
         </div>
