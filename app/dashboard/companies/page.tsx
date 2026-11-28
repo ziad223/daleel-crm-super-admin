@@ -12,6 +12,7 @@ import {
   FlaskConical,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { CapabilityAction } from "@/components/auth/CapabilityGuard";
 import { useData } from "@/lib/context/DataContext";
 import { providerGet } from "@/lib/provider-api";
 import CompanyRowActions from "@/components/companies/CompanyRowActions";
@@ -143,22 +144,22 @@ export default function CompaniesPage() {
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
               <span>{ar ? "تحديث" : "Refresh"}</span>
             </button>
-            <button
+            <CapabilityAction requiredCapabilities={["company.provision"]}><button
               type="button"
               onClick={() => setShowDemoModal(true)}
               className="btn-outline border-violet-200 text-violet-700 hover:bg-violet-50"
             >
               <FlaskConical className="w-4 h-4" />
               <span>{ar ? "إنشاء ديمو / تجربة" : "Create Demo / Trial"}</span>
-            </button>
-            <button
+            </button></CapabilityAction>
+            <CapabilityAction requiredCapabilities={["company.provision"]}><button
               type="button"
               className="btn-primary"
               onClick={() => setShowAddCompanyModal(true)}
             >
               <Plus className="w-4 h-4" />
               <span>{ar ? "إنشاء شركة" : "Create Company"}</span>
-            </button>
+            </button></CapabilityAction>
           </>
         }
       />

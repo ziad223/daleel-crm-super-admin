@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { CapabilityAction } from "@/components/auth/CapabilityGuard";
 import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
 import {
   DEFAULT_SUPPORTED_CURRENCIES,
@@ -381,10 +382,10 @@ export default function ProviderQuotationsPage() {
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
               <span>{t("تحديث", "Refresh")}</span>
             </button>
-            <button type="button" onClick={openBuilder} className="btn-primary">
+            <CapabilityAction requiredCapabilities={["billing.manage", "company.subscription.manage", "plans.manage"]}><button type="button" onClick={openBuilder} className="btn-primary">
               <Plus className="w-4 h-4" />
               <span>{t("إنشاء عرض سعر جديد", "New B2B Quotation")}</span>
-            </button>
+            </button></CapabilityAction>
           </>
         }
       />
@@ -456,10 +457,10 @@ export default function ProviderQuotationsPage() {
               "Create your first commercial SaaS quotation for an existing company or new prospect.",
             )}
             action={
-              <button type="button" onClick={openBuilder} className="btn-primary">
+              <CapabilityAction requiredCapabilities={["billing.manage", "company.subscription.manage", "plans.manage"]}><button type="button" onClick={openBuilder} className="btn-primary">
                 <Plus className="w-4 h-4" />
                 <span>{t("إنشاء عرض سعر", "Create Quotation")}</span>
-              </button>
+              </button></CapabilityAction>
             }
           />
         ) : (

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { CapabilityAction } from "@/components/auth/CapabilityGuard";
 import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
 import {
   DEFAULT_SUPPORTED_CURRENCIES,
@@ -267,10 +268,10 @@ export default function ProviderInvoicesPage() {
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
               <span>{t("تحديث", "Refresh")}</span>
             </button>
-            <button type="button" onClick={openCreate} className="btn-primary">
+            <CapabilityAction requiredCapabilities={["billing.manage", "company.subscription.manage", "plans.manage"]}><button type="button" onClick={openCreate} className="btn-primary">
               <Plus className="w-4 h-4" />
               <span>{t("إصدار فاتورة مباشرة", "Issue Invoice")}</span>
-            </button>
+            </button></CapabilityAction>
           </>
         }
       />

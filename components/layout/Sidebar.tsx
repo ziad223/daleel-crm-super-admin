@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { cn } from "@/lib/utils";
+import { useProviderAuthz } from "@/components/auth/ProviderAuthorizationProvider";
+import { providerRouteCapabilities } from "@/components/auth/CapabilityGuard";
 
 type SidebarProps = {
   mobileOpen: boolean;
@@ -49,6 +51,7 @@ export default function Sidebar({ mobileOpen, desktopCollapsed, onClose }: Sideb
   const router = useRouter();
   const { t, locale } = useLanguage();
   const isAr = locale === "ar";
+  const { loading, hasAny } = useProviderAuthz();
 
   const groups: MenuGroup[] = [
     {
@@ -90,6 +93,7 @@ export default function Sidebar({ mobileOpen, desktopCollapsed, onClose }: Sideb
     },
   ];
 
+  const visibleGroups = groups.map(group => ({ ...group, items: group.items.filter(item => loading ? item.href === "/dashboard" || item.href === "/dashboard/profile" : !providerRouteCapabilities[item.href] || hasAny(providerRouteCapabilities[item.href])) })).filter(group => group.items.length > 0);
   return (
     <>
       {mobileOpen && (
@@ -143,7 +147,7 @@ export default function Sidebar({ mobileOpen, desktopCollapsed, onClose }: Sideb
 
         {/* Grouped Navigation */}
         <nav className="flex-1 overflow-y-auto py-3.5 px-3 space-y-4">
-          {groups.map((group) => (
+          {visibleGroups.map((group) => (
             <div key={group.title} className="space-y-1">
               <div className="px-3 text-[11px] font-semibold text-slate-400/90 text-start">
                 {group.title}

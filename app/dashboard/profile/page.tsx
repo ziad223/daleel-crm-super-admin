@@ -14,29 +14,25 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { providerGet, providerSend } from "@/lib/provider-api";
+import { changeMyProviderPassword, formatProviderError, getProviderMe, getProviderAuthorization, providerSend, updateProviderMemberProfile, type ProviderMe } from "@/lib/provider-api";
+import { useProviderAuthz } from "@/components/auth/ProviderAuthorizationProvider";
+import { capabilityLabel } from "@/lib/providerCapabilitiesCatalog";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-
-type ProviderMe = {
-  id: string;
-  email: string;
-  status: string;
-  mfa_enrolled: boolean;
-  mfa_policy?: string;
-  step_up_requires_totp?: boolean;
-  authenticated_at: string;
-  absolute_expires_at: string;
-  step_up_valid: boolean;
-  step_up_expires_at: string | null;
-  authorization_version: number;
-};
 
 export default function ProfilePage() {
   const { locale } = useLanguage();
   const ar = locale === "ar";
   const router = useRouter();
+  const { refreshAuthz, hasAny } = useProviderAuthz();
+  const [editingName, setEditingName] = useState(false);
+  const [displayName, setDisplayName] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const [me, setMe] = useState<ProviderMe | null>(null);
   const [capabilities, setCapabilities] = useState<string[]>([]);
@@ -48,10 +44,11 @@ export default function ProfilePage() {
     setError("");
     try {
       const [meRes, authRes] = await Promise.all([
-        providerGet<{ data: ProviderMe }>("/api/v1/super/auth/me"),
-        providerGet<{ data: { capabilities?: string[] } }>("/api/v1/super/auth/authorization"),
+        getProviderMe(),
+        getProviderAuthorization(),
       ]);
       setMe(meRes.data);
+      setDisplayName(meRes.data.display_name ?? "");
       setCapabilities(authRes.data.capabilities ?? []);
     } catch {
       setError(
@@ -76,6 +73,18 @@ export default function ProfilePage() {
     }
     router.replace("/login");
   }
+  async function saveName(event: React.FormEvent) {
+    event.preventDefault(); if (!me) return; setSaving(true); setError("");
+    try { await updateProviderMemberProfile(me.id, { display_name: displayName.trim() }); await load(); await refreshAuthz(); setEditingName(false); }
+    catch (caught) { setError(formatProviderError(caught, locale)); } finally { setSaving(false); }
+  }
+  async function changePassword(event: React.FormEvent) {
+    event.preventDefault(); setError("");
+    if (newPassword.length < 12 || newPassword !== confirmPassword || newPassword === currentPassword) { setError(ar ? "تحقق من كلمة المرور الجديدة وتأكيدها (12 حرفًا على الأقل)." : "Check the new password and confirmation (at least 12 characters)."); return; }
+    setSaving(true);
+    try { const result = await changeMyProviderPassword({ current_password: currentPassword, new_password: newPassword, new_password_confirmation: confirmPassword }); setCurrentPassword(""); setNewPassword(""); setConfirmPassword(""); if (result.data.relogin_required) { setNotice(ar ? "تم تغيير كلمة المرور. جارٍ تحويلك لتسجيل الدخول..." : "Password changed. Redirecting to sign in..."); window.setTimeout(() => router.replace("/login"), 1200); } else await refreshAuthz(); }
+    catch (caught) { setError(formatProviderError(caught, locale)); } finally { setSaving(false); }
+  }
 
   return (
     <section className="space-y-6">
@@ -98,10 +107,10 @@ export default function ProfilePage() {
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
               <span>{ar ? "تحديث" : "Refresh"}</span>
             </button>
-            <Link href="/dashboard/security" className="btn-primary">
+            {hasAny(["security.manage", "provider.team.manage"]) && <Link href="/dashboard/security" className="btn-primary">
               <Shield className="h-4 w-4" />
               <span>{ar ? "سياسة الأمان و MFA" : "Security & MFA Policy"}</span>
-            </Link>
+            </Link>}
           </>
         }
       />
@@ -115,6 +124,7 @@ export default function ProfilePage() {
           <span className="font-medium">{error}</span>
         </div>
       )}
+      {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-700">{notice}</div>}
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -125,6 +135,7 @@ export default function ProfilePage() {
       ) : (
         me && (
           <>
+            <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm text-start dark:border-slate-700 dark:bg-slate-900"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs text-slate-500">{ar ? "الاسم المعروض" : "Display name"}</div><div className="text-lg font-bold">{me.display_name || me.email.split("@")[0]}</div></div><button className="btn-outline" onClick={() => setEditingName(!editingName)}>{ar ? "تعديل الاسم" : "Edit Display Name"}</button></div>{editingName && <form onSubmit={e => void saveName(e)} className="mt-4 flex flex-wrap gap-2"><input className="input flex-1" value={displayName} onChange={e => setDisplayName(e.target.value)} aria-label={ar ? "الاسم المعروض" : "Display name"} /><button disabled={saving} type="submit" className="btn-primary">{ar ? "حفظ" : "Save"}</button></form>}</div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <StatCard
                 label={ar ? "حالة الحساب" : "Account Status"}
@@ -224,8 +235,8 @@ export default function ProfilePage() {
                     <StatusBadge
                       key={cap}
                       variant="info"
-                      label={cap}
-                      className="font-mono text-xs px-3 py-1"
+                      label={capabilityLabel(cap, locale)}
+                      className="text-xs px-3 py-1"
                     />
                   ))
                 )}
@@ -244,6 +255,7 @@ export default function ProfilePage() {
                 </button>
               </div>
             </div>
+            <form onSubmit={e => void changePassword(e)} className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm space-y-4 text-start dark:border-slate-700 dark:bg-slate-900"><h2 className="text-base font-bold">{ar ? "تغيير كلمة المرور" : "Change Password"}</h2><p className="text-xs text-slate-500">{ar ? "بعد التغيير ستحتاج إلى تسجيل الدخول مجددًا." : "You will need to sign in again after changing your password."}</p><label className="block text-sm">{ar ? "كلمة المرور الحالية" : "Current password"}<input required type="password" className="input mt-1 w-full" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></label><label className="block text-sm">{ar ? "كلمة المرور الجديدة" : "New password"}<input required type="password" minLength={12} className="input mt-1 w-full" value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label><label className="block text-sm">{ar ? "تأكيد كلمة المرور" : "Confirm password"}<input required type="password" minLength={12} className="input mt-1 w-full" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label><button disabled={saving} type="submit" className="btn-primary">{ar ? "تغيير كلمة المرور" : "Change Password"}</button></form>
           </>
         )
       )}

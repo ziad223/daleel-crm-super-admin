@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Users, RefreshCw, AlertCircle, ShieldCheck, KeyRound, ShieldOff, X } from "lucide-react";
+import { Users, RefreshCw, AlertCircle, ShieldCheck, KeyRound, ShieldOff, X, Plus, Crown, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { providerGet, type ApiError } from "@/lib/provider-api";
+import { createProviderMember, formatProviderError, grantProviderCapability, listProviderTeam, resetProviderMemberPassword, revokeProviderCapability, setProviderMemberStatus, updateProviderMemberProfile, type ProviderTeamMember, type ApiError } from "@/lib/provider-api";
+import { useProviderAuthz } from "@/components/auth/ProviderAuthorizationProvider";
+import { capabilityLabel, providerCapabilityGroups, providerCapabilityPresets } from "@/lib/providerCapabilitiesCatalog";
 import { resetTeamMemberMfa, verifyProviderStepUp } from "@/lib/provider-mfa-settings";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
@@ -12,13 +14,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormField } from "@/components/ui/FormField";
 
-type Member = {
-  id: string;
-  email: string;
-  status: string;
-  mfa_enrolled: boolean;
-  capabilities: Array<{ key: string }>;
-};
+type Member = ProviderTeamMember;
 
 type MeInfo = {
   id: string;
@@ -27,6 +23,7 @@ type MeInfo = {
 
 export default function ProviderTeamPage() {
   const ar = useLanguage().locale === "ar";
+  const { user, isRoot, has, hasExplicit, refreshAuthz } = useProviderAuthz();
   const [team, setTeam] = useState<Member[]>([]);
   const [me, setMe] = useState<MeInfo | null>(null);
   const [canManageTeam, setCanManageTeam] = useState(false);
@@ -38,20 +35,27 @@ export default function ProviderTeamPage() {
   const [stepUpCode, setStepUpCode] = useState("");
   const [resetBusy, setResetBusy] = useState(false);
   const [resetError, setResetError] = useState("");
+  const [filter, setFilter] = useState<"ACTIVE" | "DISABLED" | "ALL">("ACTIVE");
+  const [search, setSearch] = useState("");
+  const [action, setAction] = useState<"create" | "capabilities" | "profile" | "status" | "password" | null>(null);
+  const [target, setTarget] = useState<Member | null>(null);
+  const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [customPassword, setCustomPassword] = useState("");
+  const [useCustomPassword, setUseCustomPassword] = useState(false);
+  const [oneTimePassword, setOneTimePassword] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [body, meBody, authBody] = await Promise.all([
-        providerGet<{ data: Member[] }>("/api/v1/super/team"),
-        providerGet<{ data: MeInfo }>("/api/v1/super/auth/me").catch(() => null),
-        providerGet<{ data: { capabilities?: string[] } }>("/api/v1/super/auth/authorization").catch(() => null),
-      ]);
+      const body = await listProviderTeam();
       setTeam(body.data);
-      if (meBody?.data) setMe(meBody.data);
-      const caps = authBody?.data?.capabilities ?? [];
-      setCanManageTeam(caps.includes("provider.team.manage") || caps.includes("provider.root"));
+      setMe(user ? { id: user.id, step_up_requires_totp: user.step_up_requires_totp } : null);
+      setCanManageTeam(has("provider.team.manage"));
     } catch {
       setError(
         ar
@@ -61,7 +65,7 @@ export default function ProviderTeamPage() {
     } finally {
       setLoading(false);
     }
-  }, [ar]);
+  }, [ar, user, has]);
 
   useEffect(() => {
     void load();
@@ -105,6 +109,44 @@ export default function ProviderTeamPage() {
 
   const activeCount = team.filter((m) => m.status === "ACTIVE").length;
   const mfaCount = team.filter((m) => m.mfa_enrolled).length;
+  const filteredTeam = team.filter((m) => (filter === "ALL" || m.status === filter) && `${m.display_name ?? ""} ${m.email}`.toLowerCase().includes(search.toLowerCase()));
+  const canMutate = (member: Member) => canManageTeam && (isRoot || !member.is_root);
+  const canGrant = (key: string) => isRoot || (key !== "provider.root" && hasExplicit(key));
+  function openAction(next: NonNullable<typeof action>, member: Member | null = null) {
+    setAction(next); setTarget(member); setEmail(""); setDisplayName(member?.display_name ?? "");
+    setSelected(member?.capabilities.map((cap) => cap.key) ?? []); setCustomPassword(""); setUseCustomPassword(false);
+    setStepUpPassword(""); setStepUpCode(""); setOneTimePassword(null); setActionError("");
+  }
+  async function ensureStepUp() {
+    if (stepUpPassword) { await verifyProviderStepUp(stepUpPassword, stepUpCode); await refreshAuthz(); }
+    else if (!user?.step_up_valid) throw new Error(ar ? "أدخل كلمة مرورك الحالية ورمز التحقق عند الحاجة." : "Enter your current password and verification code if required.");
+  }
+  async function submitAction(event: React.FormEvent) {
+    event.preventDefault(); if (!action || busy) return; setBusy(true); setActionError("");
+    try {
+      if (action === "create") {
+        if (useCustomPassword && customPassword.length < 12) throw new Error(ar ? "كلمة المرور 12 حرفًا على الأقل." : "Password must have at least 12 characters.");
+        await ensureStepUp();
+        const result = await createProviderMember({ email: email.trim(), display_name: displayName.trim() || undefined });
+        let secret = result.data.temporary_password;
+        try {
+          if (useCustomPassword) { await resetProviderMemberPassword(result.data.id, { new_password: customPassword }); secret = customPassword; }
+          for (const key of selected) await grantProviderCapability(result.data.id, key);
+        } catch (caught) { await load(); setOneTimePassword(secret); throw new Error(`${ar ? "أُنشئ الحساب لكن تعذر إكمال الإعداد. " : "Account created but setup was incomplete. "}${formatProviderError(caught, ar ? "ar" : "en")}`); }
+        setOneTimePassword(secret); await load(); toast.success(ar ? "تم إنشاء المشرف." : "Administrator created."); return;
+      }
+      if (!target) return;
+      if (action === "profile") await updateProviderMemberProfile(target.id, { display_name: displayName.trim() });
+      if (action === "status") { await ensureStepUp(); await setProviderMemberStatus(target.id, target.status === "ACTIVE" ? "DISABLED" : "ACTIVE"); }
+      if (action === "password") { if (useCustomPassword && customPassword.length < 12) throw new Error(ar ? "كلمة المرور 12 حرفًا على الأقل." : "Password must have at least 12 characters."); await ensureStepUp(); const result = await resetProviderMemberPassword(target.id, useCustomPassword ? { new_password: customPassword } : {}); setOneTimePassword(result.data.temporary_password ?? (useCustomPassword ? customPassword : null)); await load(); toast.success(ar ? "تمت إعادة تعيين كلمة المرور." : "Password reset."); return; }
+      await load(); setAction(null); toast.success(ar ? "تم حفظ التغيير." : "Change saved.");
+    } catch (caught) { setActionError(caught instanceof Error ? caught.message : formatProviderError(caught, ar ? "ar" : "en", { ar: "تعذر تنفيذ العملية.", en: "Unable to complete the action." })); } finally { setBusy(false); }
+  }
+  async function toggleCapability(key: string) {
+    if (!target || busy) return; setBusy(true); setActionError("");
+    try { await ensureStepUp(); if (selected.includes(key)) await revokeProviderCapability(target.id, key); else await grantProviderCapability(target.id, key); setSelected(old => old.includes(key) ? old.filter(k => k !== key) : [...old, key]); await load(); toast.success(ar ? "تم تحديث الصلاحية." : "Capability updated."); }
+    catch (caught) { setActionError(formatProviderError(caught, ar ? "ar" : "en")); } finally { setBusy(false); }
+  }
 
   return (
     <section className="space-y-6">
@@ -117,7 +159,7 @@ export default function ProviderTeamPage() {
             : "Review platform administrator accounts, MFA enrollment posture, capabilities, and lockout MFA resets."
         }
         actions={
-          <button
+          <div className="flex gap-2">{canManageTeam && <button type="button" className="btn-primary" onClick={() => openAction("create")}><Plus className="h-4 w-4" />{ar ? "إضافة مشرف" : "Add Admin"}</button>}<button
             type="button"
             disabled={loading}
             onClick={() => void load()}
@@ -125,7 +167,7 @@ export default function ProviderTeamPage() {
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             <span>{ar ? "تحديث" : "Refresh"}</span>
-          </button>
+          </button></div>
         }
       />
 
@@ -140,7 +182,7 @@ export default function ProviderTeamPage() {
       )}
 
       {!loading && team.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
             label={ar ? "إجمالي المشرفين" : "Total Admins"}
             value={String(team.length)}
@@ -159,8 +201,12 @@ export default function ProviderTeamPage() {
             tone="blue"
             icon={<KeyRound className="h-5 w-5" />}
           />
+          <StatCard label={ar ? "الحسابات المعطّلة" : "Disabled Accounts"} value={String(team.filter(m => m.status === "DISABLED").length)} tone="slate" icon={<ShieldOff className="h-5 w-5" />} />
+          <StatCard label={ar ? "المشرفون الجذريون" : "Root Admins"} value={String(team.filter(m => m.is_root).length)} tone="amber" icon={<Crown className="h-5 w-5" />} />
         </div>
       )}
+
+      <div className="flex flex-wrap gap-2 items-center">{(["ACTIVE", "DISABLED", "ALL"] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)} className={`rounded-lg px-3 py-2 text-sm ${filter === value ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-600"}`}>{value === "ACTIVE" ? (ar ? "النشطون" : "Active") : value === "DISABLED" ? (ar ? "المعطّلون" : "Disabled") : (ar ? "الكل" : "All")}</button>)}<input className="input max-w-xs" aria-label={ar ? "بحث عن مشرف" : "Search administrators"} placeholder={ar ? "ابحث بالاسم أو البريد" : "Search name or email"} value={search} onChange={e => setSearch(e.target.value)} /></div>
 
       <div className="table-wrap overflow-x-auto">
         {loading ? (
@@ -169,26 +215,26 @@ export default function ProviderTeamPage() {
               <div key={idx} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
             ))}
           </div>
-        ) : team.length === 0 ? (
+        ) : filteredTeam.length === 0 ? (
           <EmptyState title={ar ? "لا يوجد مشرفون للعرض" : "No administrators found"} />
         ) : (
           <table className="data-table">
             <thead>
               <tr>
-                <th>{ar ? "البريد الإلكتروني" : "Email Address"}</th>
+                <th>{ar ? "المشرف" : "Administrator"}</th>
                 <th>{ar ? "الحالة" : "Status"}</th>
                 <th>{ar ? "المصادقة الثنائية (MFA)" : "MFA Status"}</th>
                 <th>{ar ? "الصلاحيات المسندة" : "Capabilities"}</th>
-                {canManageTeam && <th>{ar ? "إجراءات الأمان" : "Security Actions"}</th>}
+                {canManageTeam && <th>{ar ? "الإجراءات" : "Actions"}</th>}
               </tr>
             </thead>
             <tbody>
-              {team.map((member) => {
+              {filteredTeam.map((member) => {
                 const isSelf = me !== null && member.id === me.id;
                 return (
                   <tr key={member.id}>
-                    <td dir="ltr" className="font-mono text-xs font-bold text-slate-900">
-                      {member.email}
+                    <td className="text-start"><div className="flex items-center gap-1.5 font-bold">{member.display_name || member.email.split("@")[0]}{member.is_root && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 text-xs text-amber-800"><Crown className="h-3 w-3" />Root</span>}</div><div dir="ltr" className="text-xs text-slate-500">
+                      {member.email}</div>
                     </td>
                     <td>
                       <StatusBadge
@@ -198,7 +244,7 @@ export default function ProviderTeamPage() {
                             ? ar
                               ? "نشط"
                               : "Active"
-                            : member.status
+                            : ar ? "معطّل" : "Disabled"
                         }
                         dot
                       />
@@ -227,8 +273,7 @@ export default function ProviderTeamPage() {
                             <StatusBadge
                               key={cap.key}
                               variant="info"
-                              label={cap.key}
-                              className="font-mono"
+                              label={capabilityLabel(cap.key, ar ? "ar" : "en")}
                             />
                           ))
                         )}
@@ -236,7 +281,9 @@ export default function ProviderTeamPage() {
                     </td>
                     {canManageTeam && (
                       <td>
-                        {!isSelf && member.mfa_enrolled ? (
+                        {member.must_change_password && <div className="mb-1 text-xs text-amber-700">{ar ? "بانتظار تغيير كلمة المرور" : "Password change pending"}</div>}
+                        {canMutate(member) && <div className="flex flex-wrap gap-1"><button className="btn-outline btn-sm" onClick={() => openAction("profile", member)}>{ar ? "تعديل" : "Edit"}</button>{!isSelf && <><button className="btn-outline btn-sm" onClick={() => openAction("capabilities", member)}>{ar ? "الصلاحيات" : "Capabilities"}</button><button className="btn-outline btn-sm" onClick={() => openAction("status", member)}>{member.status === "ACTIVE" ? (ar ? "إيقاف" : "Disable") : (ar ? "تفعيل" : "Enable")}</button><button className="btn-outline btn-sm" onClick={() => openAction("password", member)}>{ar ? "كلمة المرور" : "Password"}</button></>}</div>}
+                        {!isSelf && canMutate(member) && member.mfa_enrolled ? (
                           <button
                             type="button"
                             onClick={() => openResetModal(member)}
@@ -260,6 +307,8 @@ export default function ProviderTeamPage() {
         )}
       </div>
 
+      {action && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true"><div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 text-start shadow-2xl dark:bg-slate-900"><div className="flex justify-between"><h2 className="text-lg font-bold">{action === "create" ? (ar ? "إضافة مشرف جديد" : "Create Administrator") : action === "capabilities" ? (ar ? "إدارة الصلاحيات" : "Manage Capabilities") : action === "profile" ? (ar ? "تعديل الاسم" : "Edit Display Name") : action === "status" ? (ar ? "تغيير حالة الحساب" : "Change Account Status") : (ar ? "إعادة تعيين كلمة المرور" : "Reset Password")}</h2><button type="button" disabled={busy} onClick={() => setAction(null)} aria-label={ar ? "إغلاق" : "Close"}><X className="h-5 w-5" /></button></div>
+      {oneTimePassword ? <div className="mt-5 space-y-3"><p className="text-sm text-amber-700">{ar ? "هذه كلمة مرور مؤقتة تظهر مرة واحدة. انسخها وأرسلها للمشرف بأمان. سيُطلب منه تغييرها عند الدخول وتبقى 2FA سليمة." : "This one-time password appears only now. Copy and share it securely. The admin must change it on sign in; 2FA remains intact."}</p><div className="flex items-center gap-2 rounded-xl bg-amber-50 p-4"><code className="flex-1 break-all" dir="ltr">{oneTimePassword}</code><button className="btn-outline" onClick={() => void navigator.clipboard.writeText(oneTimePassword)}><Copy className="h-4 w-4" />{ar ? "نسخ" : "Copy"}</button></div>{actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}<button className="btn-primary" onClick={() => setAction(null)}>{ar ? "تم" : "Done"}</button></div> : action === "capabilities" ? <div className="mt-5 space-y-4">{!user?.step_up_valid && <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><p className="mb-2 text-xs text-slate-500">{ar ? "تحقق معزز قبل تعديل الصلاحيات" : "Security step-up before changing capabilities"}</p><input className="input mb-2 w-full" type="password" placeholder={ar ? "كلمة مرورك الحالية" : "Your current password"} value={stepUpPassword} onChange={e => setStepUpPassword(e.target.value)} />{me?.step_up_requires_totp && <input className="input w-full" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder={ar ? "رمز 2FA" : "2FA code"} value={stepUpCode} onChange={e => setStepUpCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />}</div>}{providerCapabilityGroups.map(group => <div key={group.en} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700"><h3 className="font-semibold">{ar ? group.ar : group.en}</h3><div className="mt-3 grid gap-2 sm:grid-cols-2">{group.capabilities.map(cap => <button key={cap.key} type="button" disabled={busy || (!selected.includes(cap.key) && !canGrant(cap.key))} onClick={() => void toggleCapability(cap.key)} className={`rounded-lg border p-3 text-start disabled:opacity-45 ${selected.includes(cap.key) ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-950" : "border-slate-200 dark:border-slate-700"}`}><span className="font-medium">{selected.includes(cap.key) ? "✓ " : "+ "}{ar ? cap.ar : cap.en}</span>{cap.key === "provider.root" && <span className="ms-1 text-xs text-red-700">{ar ? "صلاحية عالية الحساسية" : "High privilege"}</span>}<span className="block text-xs text-slate-500">{ar ? cap.descriptionAr : cap.descriptionEn}</span></button>)}</div></div>)}{actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}</div> : <form onSubmit={e => void submitAction(e)} className="mt-5 space-y-4">{action === "create" && <label className="block text-sm">{ar ? "البريد الإلكتروني" : "Email"}<input required type="email" className="input mt-1 w-full" value={email} onChange={e => setEmail(e.target.value)} /></label>}{(action === "create" || action === "profile") && <label className="block text-sm">{ar ? "الاسم المعروض" : "Display name"}<input className="input mt-1 w-full" value={displayName} onChange={e => setDisplayName(e.target.value)} /></label>}{action === "create" && <div><h3 className="text-sm font-semibold">{ar ? "صلاحيات أولية اختيارية" : "Optional initial capabilities"}</h3><div className="mt-2 flex flex-wrap gap-2">{providerCapabilityPresets.map(preset => <button key={preset.en} className="btn-outline btn-sm" type="button" onClick={() => setSelected(preset.keys.filter(canGrant))}>{ar ? preset.ar : preset.en}</button>)}</div><div className="mt-3 grid gap-2 sm:grid-cols-2">{providerCapabilityGroups.flatMap(group => group.capabilities).filter(cap => canGrant(cap.key)).map(cap => <label key={cap.key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected.includes(cap.key)} onChange={e => setSelected(old => e.target.checked ? [...old, cap.key] : old.filter(key => key !== cap.key))} />{ar ? cap.ar : cap.en}</label>)}</div></div>}{(action === "create" || action === "password") && <><label className="flex gap-2 text-sm"><input type="checkbox" checked={useCustomPassword} onChange={e => setUseCustomPassword(e.target.checked)} />{ar ? "تحديد كلمة مرور يدويًا" : "Set custom password"}</label>{useCustomPassword && <input type="password" required minLength={12} className="input w-full" placeholder={ar ? "12 حرفًا على الأقل" : "At least 12 characters"} value={customPassword} onChange={e => setCustomPassword(e.target.value)} />}</>}{action === "status" && <p className="text-sm text-slate-600">{target?.status === "ACTIVE" ? (ar ? "سيُعطل الحساب وتنتهي جلساته النشطة فورًا." : "The account will be disabled and active sessions revoked immediately.") : (ar ? "سيُعاد تفعيل الحساب." : "The account will be enabled.")}</p>}{["create", "status", "password"].includes(action) && <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><p className="mb-2 text-xs text-slate-500">{ar ? "التحقق المعزز عند الحاجة" : "Security step-up when required"}</p><input type="password" className="input mb-2 w-full" placeholder={ar ? "كلمة مرورك الحالية" : "Your current password"} value={stepUpPassword} onChange={e => setStepUpPassword(e.target.value)} />{me?.step_up_requires_totp && <input className="input w-full" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder={ar ? "رمز 2FA" : "2FA code"} value={stepUpCode} onChange={e => setStepUpCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />}</div>}{actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}<div className="flex justify-end gap-2"><button type="button" className="btn-outline" onClick={() => setAction(null)}>{ar ? "إلغاء" : "Cancel"}</button><button type="submit" disabled={busy} className="btn-primary">{busy ? (ar ? "جارٍ الحفظ" : "Saving") : (ar ? "تأكيد" : "Confirm")}</button></div></form>}</div></div>}
       {resetTarget && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 text-start"

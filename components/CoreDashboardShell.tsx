@@ -5,6 +5,8 @@ import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import CoreCompanyModal from "@/components/modals/CoreCompanyModal";
+import { ProviderAuthorizationProvider } from "@/components/auth/ProviderAuthorizationProvider";
+import { ProviderRouteGuard } from "@/components/auth/CapabilityGuard";
 
 export default function CoreDashboardShell({ children }: { children: React.ReactNode }) {
   const { locale } = useLanguage();
@@ -21,7 +23,7 @@ export default function CoreDashboardShell({ children }: { children: React.React
     }
   };
 
-  return (
+  return <ProviderAuthorizationProvider>{(
     <div className="min-h-screen bg-[var(--bg-canvas)] overflow-x-hidden print:bg-white print:overflow-visible">
       <Sidebar 
         mobileOpen={mobileOpen} 
@@ -38,12 +40,12 @@ export default function CoreDashboardShell({ children }: { children: React.React
       >
         <Header onOpenSidebar={handleToggleSidebar} />
         <main className="p-4 sm:p-6 lg:p-7 print:p-0 flex-1 w-full max-w-full overflow-hidden print:overflow-visible">
-          {children}
+          <ProviderRouteGuard>{children}</ProviderRouteGuard>
         </main>
       </div>
       
       <CoreCompanyModal />
     </div>
-  );
+  )}</ProviderAuthorizationProvider>;
 }
 

@@ -122,7 +122,7 @@ async function forward(request: NextRequest, segments: string[]) {
     const upstreamCacheControl = single(response.headers["cache-control"]);
     result.headers.set(
       "Cache-Control",
-      isBinaryImage && upstreamCacheControl ? upstreamCacheControl : "no-store",
+      isBinaryImage && upstreamCacheControl ? upstreamCacheControl : "no-store, private",
     );
     if (type) result.headers.set("Content-Type", type);
     const disposition = single(response.headers["content-disposition"]);

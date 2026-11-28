@@ -5,6 +5,20 @@ export type ApiError = {
   fields?: Record<string, string[]>;
 };
 
+export type ProviderMe = { id: string; email: string; status: string; display_name: string | null; must_change_password: boolean; capabilities: string[]; is_root: boolean; mfa_enrolled: boolean; step_up_valid: boolean; step_up_requires_totp: boolean; authenticated_at: string; absolute_expires_at: string; step_up_expires_at: string | null; authorization_version: number; mfa_policy?: string };
+export type ProviderTeamMember = { id: string; email: string; display_name: string | null; status: "ACTIVE" | "DISABLED"; must_change_password: boolean; is_root: boolean; mfa_enrolled: boolean; email_verified: boolean; capabilities: Array<{ key: string; granted_at: string; expires_at: string | null }> };
+export const getProviderMe = () => providerGet<{ data: ProviderMe }>("/api/v1/super/auth/me");
+export const getProviderAuthorization = () => providerGet<{ data: { capabilities: string[] } }>("/api/v1/super/auth/authorization");
+export const changeMyProviderPassword = (payload: { current_password: string; new_password: string; new_password_confirmation: string }) => providerSend<{ data: { relogin_required: boolean } }>("/api/v1/super/auth/change-password", "POST", payload);
+export const listProviderTeam = () => providerGet<{ data: ProviderTeamMember[] }>("/api/v1/super/team");
+export const createProviderMember = (payload: { email: string; display_name?: string }) => providerSend<{ data: { id: string; email: string; display_name: string | null; temporary_password: string } }>("/api/v1/super/team", "POST", payload);
+export const updateProviderMemberProfile = (id: string, payload: { display_name: string }) => providerSend<{ data: unknown }>(`/api/v1/super/team/${encodeURIComponent(id)}`, "PATCH", payload);
+export const grantProviderCapability = (id: string, key: string) => providerSend<{ data: unknown }>(`/api/v1/super/team/${encodeURIComponent(id)}/capabilities`, "POST", { capability_key: key });
+export const revokeProviderCapability = (id: string, key: string) => providerSend<{ data: unknown }>(`/api/v1/super/team/${encodeURIComponent(id)}/capabilities/${encodeURIComponent(key)}`, "DELETE");
+export const setProviderMemberStatus = (id: string, status: "ACTIVE" | "DISABLED") => providerSend<{ data: unknown }>(`/api/v1/super/team/${encodeURIComponent(id)}/status`, "PATCH", { status });
+export const resetProviderMemberPassword = (id: string, payload: { new_password?: string }) => providerSend<{ data: { relogin_required: boolean; temporary_password: string | null } }>(`/api/v1/super/team/${encodeURIComponent(id)}/reset-password`, "POST", payload);
+export const resetProviderMemberMfa = (id: string) => providerSend<{ data: unknown }>(`/api/v1/super/team/${encodeURIComponent(id)}/mfa/reset`, "POST", {});
+
 function readXsrfCookie(): string | null {
   if (typeof document === "undefined") return null;
   const part = document.cookie

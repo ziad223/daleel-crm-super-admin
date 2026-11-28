@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { CapabilityAction } from "@/components/auth/CapabilityGuard";
 
 type Company = { id: string; status: string; display_name: string };
 
@@ -96,14 +97,14 @@ export default function CompanyRowActions({
           <ExternalLink className="w-3.5 h-3.5" />
           <span>{isAr ? "إدارة" : "Manage"}</span>
         </Link>
-        <button
+        <CapabilityAction requiredCapabilities={["company.lifecycle.manage"]}><button
           type="button"
           onClick={() => setOpen(true)}
           aria-label={isAr ? "إجراءات دورة الحياة" : "Lifecycle actions"}
           className="btn-ghost btn-sm"
         >
           <MoreHorizontal className="w-4 h-4" />
-        </button>
+        </button></CapabilityAction>
       </div>
 
       {open && (
