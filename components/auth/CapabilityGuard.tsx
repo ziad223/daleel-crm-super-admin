@@ -7,12 +7,12 @@ import { useProviderAuthz } from "./ProviderAuthorizationProvider";
 
 export const providerRouteCapabilities: Record<string, string[]> = {
   "/dashboard/companies": ["company.provision", "company.lifecycle.manage", "company.subscription.manage"],
-  "/dashboard/plans": ["plans.manage"],
+  "/dashboard/plans": ["plans.manage", "company.subscription.manage"],
   "/dashboard/subscriptions": ["company.subscription.manage", "plans.manage"],
   "/dashboard/billing/quotations": ["billing.view", "billing.manage", "company.subscription.manage", "plans.manage"],
   "/dashboard/billing/invoices": ["billing.view", "billing.manage", "company.subscription.manage", "plans.manage"],
   "/dashboard/marketing": ["marketing.manage", "plans.manage", "company.subscription.manage"],
-  "/dashboard/marketing/inquiries": ["marketing.manage", "plans.manage", "company.subscription.manage"],
+  "/dashboard/marketing/inquiries": ["marketing.manage", "plans.manage", "company.subscription.manage", "company.provision"],
   "/dashboard/tickets": ["support.manage"],
   "/dashboard/broadcasts": ["broadcasts.manage"],
   "/dashboard/reports": ["reports.view", "company.subscription.manage", "plans.manage", "company.provision", "company.lifecycle.manage"],
@@ -34,6 +34,7 @@ export function CapabilityAction({ requiredCapabilities, children }: { requiredC
 }
 export function ProviderRouteGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  if (pathname === "/dashboard/security/mfa") return <>{children}</>;
   const route = Object.keys(providerRouteCapabilities).sort((a,b) => b.length-a.length).find(path => pathname === path || pathname.startsWith(`${path}/`));
   return route ? <CapabilityGuard requiredCapabilities={providerRouteCapabilities[route]}>{children}</CapabilityGuard> : <>{children}</>;
 }

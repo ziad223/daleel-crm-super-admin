@@ -1,5 +1,5 @@
-﻿import DeferredV2Page from "@/components/DeferredV2Page";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <DeferredV2Page />;
+  redirect("/dashboard/plans?tab=currency");
 }

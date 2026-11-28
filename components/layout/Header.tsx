@@ -13,11 +13,20 @@ import {
   Shield,
   BarChart3,
   X,
+  UserRound,
+  ChevronDown,
+  KeyRound,
+  LogOut,
+  Crown,
 } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ProviderNotificationBell } from "@/components/notifications/ProviderNotificationBell";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { cn } from "@/lib/utils";
+import { useProviderAuthz } from "@/components/auth/ProviderAuthorizationProvider";
+import { navigationAllowed } from "@/lib/providerNavigation";
+import { providerSend } from "@/lib/provider-api";
 
 type QuickJumpItem = {
   path: string;
@@ -28,6 +37,7 @@ type QuickJumpItem = {
 };
 
 function QuickJumpSearch() {
+  const { loading, hasAny } = useProviderAuthz();
   const { locale } = useLanguage();
   const isAr = locale === "ar";
   const router = useRouter();
@@ -80,16 +90,17 @@ function QuickJumpSearch() {
   );
 
   const results = useMemo(() => {
+    const permittedRoutes = allRoutes.filter(item => navigationAllowed(item.path, hasAny, loading));
     const term = query.trim().toLowerCase();
-    if (!term) return allRoutes.slice(0, 7);
-    return allRoutes.filter(
+    if (!term) return permittedRoutes.slice(0, 7);
+    return permittedRoutes.filter(
       (item) =>
         item.labelAr.toLowerCase().includes(term) ||
         item.labelEn.toLowerCase().includes(term) ||
         item.path.toLowerCase().includes(term) ||
         item.keywords.toLowerCase().includes(term),
     );
-  }, [query, allRoutes]);
+  }, [query, allRoutes, loading, hasAny]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -232,10 +243,15 @@ function QuickJumpSearch() {
 }
 
 export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }) {
+  const { user, isRoot } = useProviderAuthz();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
   const { t, locale, setLocale } = useLanguage();
   const isAr = locale === "ar";
+  useEffect(() => { const close = (event: MouseEvent) => { if (profileRef.current && !profileRef.current.contains(event.target as Node)) setProfileOpen(false); }; document.addEventListener("mousedown", close); return () => document.removeEventListener("mousedown", close); }, []);
+  async function signOut() { try { await providerSend("/api/v1/super/auth/logout", "POST", {}); } catch { /* session may already be gone */ } router.replace("/login"); }
 
   const titles: Record<string, string> = {
     "/dashboard": t("dashboard"),
@@ -320,6 +336,7 @@ export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }
         </button>
 
         <ProviderNotificationBell />
+        <div ref={profileRef} className="relative"><button type="button" aria-expanded={profileOpen} aria-label={isAr ? "قائمة الحساب" : "Account menu"} onClick={() => setProfileOpen(value => !value)} className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]"><UserRound className="h-4 w-4"/></span><span className="hidden max-w-28 truncate text-xs font-semibold sm:inline">{user?.display_name || user?.email || t("superAdmin")}</span><ChevronDown className={cn("h-3.5 w-3.5 transition-transform", profileOpen && "rotate-180")}/></button>{profileOpen && <div className="absolute end-0 top-11 z-50 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl text-start dark:border-slate-700 dark:bg-slate-900"><div className="border-b border-slate-100 px-3 py-2 dark:border-slate-700"><p className="truncate text-sm font-bold">{user?.display_name || user?.email}</p><p className="truncate text-xs text-slate-500" dir="ltr">{user?.email}</p>{isRoot && <span className="mt-1 inline-flex items-center gap-1 text-xs text-amber-700"><Crown className="h-3 w-3"/>Root</span>}</div><Link href="/dashboard/profile" onClick={() => setProfileOpen(false)} className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"><UserRound className="h-4 w-4"/>{isAr ? "الملف الشخصي وكلمة المرور" : "Profile & Password"}</Link><Link href="/dashboard/security/mfa" onClick={() => setProfileOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"><KeyRound className="h-4 w-4"/>{isAr ? "المصادقة الثنائية 2FA" : "Two-Factor Authentication"}</Link><button type="button" onClick={() => void signOut()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm text-red-600 hover:bg-red-50"><LogOut className="h-4 w-4"/>{isAr ? "تسجيل الخروج" : "Sign Out"}</button></div>}</div>
       </div>
     </header>
   );

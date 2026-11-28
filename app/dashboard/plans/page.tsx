@@ -31,6 +31,8 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormField } from "@/components/ui/FormField";
+import { TabbedHub } from "@/components/ui/TabbedHub";
+import { useProviderAuthz } from "@/components/auth/ProviderAuthorizationProvider";
 
 type Plan = {
   id: string;
@@ -61,6 +63,9 @@ const FEATURE_LABELS: Record<string, { ar: string; en: string }> = {
 };
 
 export default function PlansPage() {
+  const { has, hasAny } = useProviderAuthz();
+  const canManagePlans = has("plans.manage");
+  const canViewCurrency = hasAny(["plans.manage", "company.subscription.manage"]);
   const { locale } = useLanguage();
   const ar = locale === "ar";
   const t = useCallback((arabic: string, english: string) => (ar ? arabic : english), [ar]);
@@ -97,7 +102,7 @@ export default function PlansPage() {
     setError("");
     try {
       const [plansBody, currBody] = await Promise.all([
-        providerGet<{ data: Plan[] }>("/api/v1/provider/plans"),
+        canManagePlans ? providerGet<{ data: Plan[] }>("/api/v1/provider/plans") : Promise.resolve({ data: [] as Plan[] }),
         providerGet<{ data: ProviderCurrencySettings }>("/api/v1/super/settings/currency").catch(() => null),
       ]);
       setPlans(plansBody.data ?? []);
@@ -115,7 +120,7 @@ export default function PlansPage() {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, canManagePlans]);
 
   useEffect(() => {
     void load();
@@ -266,6 +271,10 @@ export default function PlansPage() {
         }
       />
 
+      <TabbedHub tabs={[{ key: "catalog", label: t("الباقات والأسعار", "Plans Catalog"), icon: <Layers className="h-4 w-4" />, allowed: canManagePlans }, { key: "currency", label: t("عملات المنصة", "Platform Currencies"), icon: <Coins className="h-4 w-4" />, allowed: canViewCurrency }]}>{activeTab => <>
+      {activeTab === "currency" && <div className="space-y-3">
+      {!canManagePlans && <p className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">{t("يمكنك عرض إعدادات العملات؛ تعديلها يتطلب صلاحية إدارة الباقات.", "You can view platform currencies. Editing requires Plan Management access.")}</p>}
+
       {/* Platform Billing Currency Settings Card (CURR-02 / CURR-03) */}
       <form
         onSubmit={(e) => void saveCurrencySettings(e)}
@@ -291,7 +300,7 @@ export default function PlansPage() {
           <StatusBadge variant="info" label={`${t("الافتراضية:", "Default:")} ${defaultCurrency}`} dot />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <fieldset disabled={!canManagePlans} className="space-y-5"><div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-4 space-y-2">
             <FormField label={t("العملة الافتراضية للمنصة", "Default Platform Currency")} htmlFor="platform-default-currency" required>
               <select
@@ -375,7 +384,7 @@ export default function PlansPage() {
           </p>
         </div>
 
-        <div className="flex justify-end">
+        {canManagePlans && <div className="flex justify-end">
           <button type="submit" disabled={savingCurrency} className="btn-primary btn-sm">
             <Save className="w-4 h-4" />
             <span>
@@ -384,8 +393,11 @@ export default function PlansPage() {
                 : t("حفظ إعدادات العملة", "Save Currency Settings")}
             </span>
           </button>
-        </div>
+        </div>}</fieldset>
       </form>
+      </div>}
+
+      {activeTab === "catalog" && <div className="space-y-6">
 
       {/* Grandfathering Assurance Banner */}
       <div className="rounded-2xl border border-blue-100 bg-blue-50/70 px-5 py-3.5 flex items-center gap-3 text-xs text-blue-900">
@@ -555,6 +567,9 @@ export default function PlansPage() {
           })}
         </div>
       )}
+
+      </div>}
+      </>}</TabbedHub>
 
       {/* Edit Plan Modal */}
       {editing && (

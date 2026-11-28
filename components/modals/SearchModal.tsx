@@ -5,6 +5,8 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useData } from "@/lib/context/DataContext";
 import { useRouter } from "next/navigation";
 import { Search, X, Building2, CreditCard, Ticket, FileText, LayoutDashboard, CornerDownLeft } from "lucide-react";
+import { useProviderAuthz } from "@/components/auth/ProviderAuthorizationProvider";
+import { navigationAllowed } from "@/lib/providerNavigation";
 
 type SearchResultItem = {
   id: string | number;
@@ -18,6 +20,7 @@ export default function SearchModal() {
   const { t, locale } = useLanguage();
   const isAr = locale === "ar";
   const router = useRouter();
+  const { loading, hasAny } = useProviderAuthz();
 
   const {
     showSearchModal,
@@ -61,7 +64,7 @@ export default function SearchModal() {
     const matches: SearchResultItem[] = [];
 
     // 1. Search Companies
-    companies.forEach(c => {
+    if (navigationAllowed("/dashboard/companies", hasAny, loading)) companies.forEach(c => {
       const name = isAr ? c.name : c.nameEn;
       const owner = isAr ? c.owner : c.ownerEn;
       if (name.toLowerCase().includes(term) || owner.toLowerCase().includes(term) || c.email.toLowerCase().includes(term)) {
@@ -88,7 +91,7 @@ export default function SearchModal() {
       { path: "/dashboard/profile", label: t("profile"), labelEn: "Profile" }
     ];
 
-    pages.forEach(p => {
+    pages.filter(p => navigationAllowed(p.path, hasAny, loading)).forEach(p => {
       const matchLabel = isAr ? p.label : p.labelEn;
       if (matchLabel.toLowerCase().includes(term) || p.path.includes(term)) {
         matches.push({
@@ -102,7 +105,7 @@ export default function SearchModal() {
     });
 
     return matches;
-  }, [query, companies, isAr, t]);
+  }, [query, companies, isAr, t, hasAny, loading]);
 
   const handleSelect = (item: SearchResultItem) => {
     setShowSearchModal(false);
@@ -110,6 +113,7 @@ export default function SearchModal() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (results.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setSelectedIndex(prev => (prev + 1) % results.length);
