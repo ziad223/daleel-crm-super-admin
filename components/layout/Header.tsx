@@ -153,45 +153,56 @@ function QuickJumpSearch() {
   return (
     <div
       ref={containerRef}
-      className="relative hidden md:block flex-1 max-w-md"
+      className="relative hidden md:block flex-1 min-w-[220px] lg:min-w-[260px] max-w-md"
       onKeyDown={handleKeyDown}
     >
-      <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 w-4 h-4 text-slate-400" />
-      <input
-        ref={inputRef}
-        type="text"
-        aria-label={isAr ? "الانتقال السريع" : "Quick jump"}
-        placeholder={isAr ? "انتقال سريع للأقسام…" : "Quick jump to any section…"}
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setShowResults(true);
-        }}
-        onFocus={() => setShowResults(true)}
-        className="w-full h-9 rounded-xl border border-slate-200 bg-slate-50/90 hover:bg-slate-50 focus:bg-white ps-10 pe-16 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/15 focus:border-[var(--primary)] transition-all"
-      />
-
-      {query && (
-        <button
-          type="button"
-          onClick={() => setQuery("")}
-          aria-label={isAr ? "مسح البحث" : "Clear search"}
-          className="absolute top-1/2 -translate-y-1/2 end-11 p-1 rounded-md hover:bg-slate-200 text-slate-400 hover:text-slate-700"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      )}
-
-      <span
-        aria-hidden="true"
-        dir="ltr"
-        className="pointer-events-none absolute top-1/2 -translate-y-1/2 end-2.5 text-[10px] text-slate-500 font-semibold border border-slate-200 bg-white px-1.5 py-0.5 rounded-md shadow-2xs select-none"
+      <div
+        onClick={() => inputRef.current?.focus()}
+        className="flex h-9 w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50/90 px-3 hover:bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/15 transition-all cursor-text"
       >
-        Ctrl K
-      </span>
+        <Search aria-hidden="true" className="w-4 h-4 shrink-0 text-slate-400" />
+        <input
+          ref={inputRef}
+          type="text"
+          aria-label={isAr ? "الانتقال السريع" : "Quick jump"}
+          placeholder={isAr ? "انتقال سريع للأقسام…" : "Quick jump to any section…"}
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setShowResults(true);
+          }}
+          onFocus={() => setShowResults(true)}
+          className="min-w-0 flex-1 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none text-start"
+        />
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {query && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+              aria-label={isAr ? "مسح البحث" : "Clear search"}
+              className="inline-flex h-5 w-5 items-center justify-center rounded-md text-slate-400 hover:bg-slate-200/80 hover:text-slate-700 transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          <kbd
+            aria-hidden="true"
+            dir="ltr"
+            className="inline-flex items-center shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-semibold leading-none text-slate-500 shadow-2xs select-none whitespace-nowrap"
+          >
+            Ctrl K
+          </kbd>
+        </div>
+      </div>
 
       {showResults && (
-        <div className="absolute top-11 z-50 w-full bg-white rounded-2xl border border-slate-200/90 shadow-xl overflow-hidden py-1.5 max-h-[360px] overflow-y-auto">
+        <div className="absolute start-0 top-11 z-50 w-full min-w-[280px] bg-white rounded-2xl border border-slate-200/90 shadow-xl overflow-hidden py-1.5 max-h-[360px] overflow-y-auto">
           {results.length > 0 ? (
             <div className="divide-y divide-slate-100">
               {results.map((item, idx) => (
@@ -220,8 +231,10 @@ function QuickJumpSearch() {
                       <p className="text-xs font-bold text-slate-900 truncate">
                         {isAr ? item.labelAr : item.labelEn}
                       </p>
-                      <p dir="ltr" className="text-[11px] text-slate-500 font-mono truncate">
-                        {item.path}
+                      <p className="text-[11px] text-slate-500 font-mono truncate text-start">
+                        <span dir="ltr" className="inline-block max-w-full align-bottom truncate">
+                          {item.path}
+                        </span>
                       </p>
                     </div>
                   </div>
@@ -286,13 +299,13 @@ export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }
   const isOverview = pathname === "/dashboard";
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200/90 flex items-center justify-between gap-4 px-4 sm:px-6 select-none print:hidden">
-      <div className="flex items-center gap-3 flex-1 min-w-0">
+    <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200/90 flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 select-none print:hidden">
+      <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
         <button
           type="button"
           onClick={onOpenSidebar}
           aria-label={isAr ? "إخفاء أو إظهار القائمة" : "Toggle Sidebar"}
-          className="p-2 -ms-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors"
+          className="p-2 -ms-1.5 sm:-ms-2 shrink-0 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -300,7 +313,7 @@ export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }
         {/* Clean Breadcrumb (PageHeader owns the sole h1 on every screen) */}
         <nav
           aria-label={isAr ? "مسار الصفحة" : "Breadcrumb"}
-          className="flex items-center gap-2 text-sm min-w-0 truncate"
+          className="flex items-center gap-1.5 sm:gap-2 text-sm min-w-0 shrink"
         >
           <button
             type="button"
@@ -321,16 +334,20 @@ export default function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }
           )}
         </nav>
 
-        <Suspense fallback={<div className="hidden md:block w-full max-w-md h-9 bg-slate-100 rounded-xl animate-pulse" />}>
+        <Suspense
+          fallback={
+            <div className="hidden md:block flex-1 min-w-[220px] max-w-md h-9 bg-slate-100 rounded-xl animate-pulse" />
+          }
+        >
           <QuickJumpSearch />
         </Suspense>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         <button
           type="button"
           onClick={() => setLocale(isAr ? "en" : "ar")}
-          className="h-9 px-3 border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold rounded-xl transition-colors text-slate-700 shadow-2xs"
+          className="h-9 px-2.5 sm:px-3 border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold rounded-xl transition-colors text-slate-700 shadow-2xs whitespace-nowrap"
         >
           {isAr ? "English" : "العربية"}
         </button>

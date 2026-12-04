@@ -123,30 +123,205 @@ export const DEFAULT_CURRENCY_CATALOG: ProviderCurrencyCatalogItem[] = [
 
 export const DEFAULT_SUPPORTED_CURRENCIES: string[] = DEFAULT_CURRENCY_CATALOG.map((c) => c.code);
 
+export const BIDI_LRI = "\u2066";
+export const BIDI_PDI = "\u2069";
+
+const LATIN_NUMBER_LOCALE = "en-US";
+const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function isolateLtr(value: string): string {
+  return value ? `${BIDI_LRI}${value}${BIDI_PDI}` : value;
+}
+
 export function normalizeCurrencyCode(code: string | null | undefined, fallback = "SAR"): string {
   const clean = (code ?? "").trim().toUpperCase();
   return /^[A-Z]{3}$/.test(clean) ? clean : fallback;
+}
+
+export function formatNumber(
+  value: string | number | null | undefined,
+  _locale: FormatLocale = "en",
+  options?: Intl.NumberFormatOptions & { isolate?: boolean; fallback?: string },
+): string {
+  const { isolate = true, fallback = "—", ...intlOptions } = options ?? {};
+  if (value === null || value === undefined || value === "") {
+    return fallback;
+  }
+  const numeric = typeof value === "number" ? value : Number.parseFloat(String(value));
+  if (!Number.isFinite(numeric)) {
+    return fallback;
+  }
+  const formatted = new Intl.NumberFormat(LATIN_NUMBER_LOCALE, {
+    numberingSystem: "latn",
+    ...intlOptions,
+  }).format(numeric);
+  return isolate ? isolateLtr(formatted) : formatted;
 }
 
 export function formatMoney(
   amount: string | number | null | undefined,
   currency: string | null | undefined = "SAR",
   _locale: FormatLocale = "en",
-  options?: { trimZeroDecimals?: boolean },
+  options?: { trimZeroDecimals?: boolean; isolate?: boolean },
 ): string {
   const numeric = typeof amount === "number" ? amount : Number.parseFloat(String(amount ?? "0"));
   const safe = Number.isFinite(numeric) ? numeric : 0;
   const trimZero = options?.trimZeroDecimals === true && Math.abs(safe % 1) < 1e-6;
-  const formatted = new Intl.NumberFormat("en-US", {
+  const formatted = new Intl.NumberFormat(LATIN_NUMBER_LOCALE, {
+    numberingSystem: "latn",
     minimumFractionDigits: trimZero ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(safe);
 
-  if (currency === null || currency === "") {
-    return formatted;
+  const result =
+    currency === null || currency === ""
+      ? formatted
+      : `${formatted} ${normalizeCurrencyCode(currency)}`;
+
+  return options?.isolate === false ? result : isolateLtr(result);
+}
+
+export function formatMultiCurrency(
+  entries: ReadonlyArray<{
+    amount: string | number | null | undefined;
+    currency: string | null | undefined;
+  }>,
+  locale: FormatLocale = "en",
+  options?: {
+    defaultCurrency?: string;
+    trimZeroDecimals?: boolean;
+    separator?: string;
+    isolate?: boolean;
+  },
+): string {
+  const separator = options?.separator ?? " · ";
+  if (!entries || entries.length === 0) {
+    return formatMoney(0, options?.defaultCurrency ?? "SAR", locale, {
+      trimZeroDecimals: options?.trimZeroDecimals,
+      isolate: options?.isolate,
+    });
+  }
+  return entries
+    .map((entry) =>
+      formatMoney(entry.amount, entry.currency, locale, {
+        trimZeroDecimals: options?.trimZeroDecimals,
+        isolate: options?.isolate,
+      }),
+    )
+    .join(separator);
+}
+
+function parseDateInput(value: Date | string | number | null | undefined): {
+  date: Date | null;
+  dateOnlyParts: [string, string, string] | null;
+} {
+  if (value === null || value === undefined || value === "") {
+    return { date: null, dateOnlyParts: null };
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    const match = DATE_ONLY_PATTERN.exec(trimmed);
+    if (match) {
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      const localDate = new Date(year, month - 1, day);
+      if (
+        !Number.isNaN(localDate.getTime()) &&
+        localDate.getFullYear() === year &&
+        localDate.getMonth() === month - 1 &&
+        localDate.getDate() === day
+      ) {
+        return { date: localDate, dateOnlyParts: [match[1], match[2], match[3]] };
+      }
+      return { date: null, dateOnlyParts: null };
+    }
+  }
+  const parsed = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? { date: null, dateOnlyParts: null }
+    : { date: parsed, dateOnlyParts: null };
+}
+
+function extractDateParts(
+  date: Date,
+  includeTime: boolean,
+  includeSeconds: boolean,
+): Record<string, string> {
+  const parts = new Intl.DateTimeFormat(LATIN_NUMBER_LOCALE, {
+    calendar: "gregory",
+    numberingSystem: "latn",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    ...(includeTime
+      ? {
+          hour: "2-digit",
+          minute: "2-digit",
+          ...(includeSeconds ? { second: "2-digit" } : {}),
+          hourCycle: "h23" as const,
+        }
+      : {}),
+  }).formatToParts(date);
+
+  const map: Record<string, string> = {};
+  for (const part of parts) {
+    if (part.type !== "literal") {
+      map[part.type] = part.value;
+    }
+  }
+  return map;
+}
+
+export function formatDate(
+  value: Date | string | number | null | undefined,
+  locale: FormatLocale = "en",
+  options?: Intl.DateTimeFormatOptions & { fallback?: string; isolate?: boolean },
+): string {
+  const { fallback = "—", isolate = true, ...intlOptions } = options ?? {};
+  const { date, dateOnlyParts } = parseDateInput(value);
+  if (!date) {
+    return fallback;
   }
 
-  return `${formatted} ${normalizeCurrencyCode(currency)}`;
+  const hasCustomOptions = Object.keys(intlOptions).length > 0;
+  if (!hasCustomOptions) {
+    if (dateOnlyParts) {
+      const text = `${dateOnlyParts[0]}/${dateOnlyParts[1]}/${dateOnlyParts[2]}`;
+      return isolate ? isolateLtr(text) : text;
+    }
+    const parts = extractDateParts(date, false, false);
+    const text = `${parts.year}/${parts.month}/${parts.day}`;
+    return isolate ? isolateLtr(text) : text;
+  }
+
+  const resolvedLocale =
+    locale === "ar" ? "ar-EG-u-ca-gregory-nu-latn" : "en-US-u-ca-gregory-nu-latn";
+  const formatted = new Intl.DateTimeFormat(resolvedLocale, {
+    calendar: "gregory",
+    numberingSystem: "latn",
+    ...intlOptions,
+  }).format(date);
+
+  return isolate && locale !== "ar" ? isolateLtr(formatted) : formatted;
+}
+
+export function formatDateTime(
+  value: Date | string | number | null | undefined,
+  _locale: FormatLocale = "en",
+  options?: { includeSeconds?: boolean; fallback?: string; isolate?: boolean },
+): string {
+  const { includeSeconds = false, fallback = "—", isolate = true } = options ?? {};
+  const { date } = parseDateInput(value);
+  if (!date) {
+    return fallback;
+  }
+  const parts = extractDateParts(date, true, includeSeconds);
+  const time = includeSeconds
+    ? `${parts.hour}:${parts.minute}:${parts.second}`
+    : `${parts.hour}:${parts.minute}`;
+  const text = `${parts.year}/${parts.month}/${parts.day} ${time}`;
+  return isolate ? isolateLtr(text) : text;
 }
 
 export function enumLabel(

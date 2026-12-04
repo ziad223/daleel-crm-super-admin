@@ -106,6 +106,28 @@
     @apply bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs hover:border-slate-300/80 hover:shadow-xs transition-all;
   }
 
+  /* Allow crisp 2-line Arabic subtitle wrapping instead of single-line mid-word truncation */
+  .stat-card-subtitle .truncate {
+    overflow: hidden;
+    white-space: normal;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.5;
+  }
+
+  .stat-card-subtitle > .flex {
+    gap: 0.5rem;
+  }
+
+  /* BiDi-isolated Western tabular numbers helper for RTL tables and KPI cells */
+  .ltr-nums {
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* Sidebar navigation items — Cohesive Navy/Blue active chrome */
   .sidebar-link {
     @apply relative flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-slate-300 hover:bg-white/8 hover:text-white transition-all text-sm font-medium;
@@ -153,7 +175,7 @@
 
   /* Badges (WCAG AA contrast) */
   .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border border-transparent;
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-semibold leading-5 border border-transparent;
   }
 
   .badge-success {
@@ -169,7 +191,7 @@
   }
 
   .badge-info {
-    @apply bg-blue-50 text-blue-700 border-blue-200/80;
+    @apply bg-indigo-50 text-indigo-700 border-indigo-200/80;
   }
 
   .badge-neutral {

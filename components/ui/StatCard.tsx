@@ -40,27 +40,44 @@ export function StatCard({
   badge,
   className = "",
 }: StatCardProps) {
+  const isLongValue = typeof value === "string" && value.trim().length > 16;
+
   return (
-    <div className={`stat-card flex items-start justify-between gap-4 text-start ${className}`.trim()}>
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-xs font-semibold text-slate-500">
-            {label}
-          </p>
-          {badge}
+    <div
+      className={`stat-card h-full flex flex-col justify-between gap-3 text-start ${className}`.trim()}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-semibold text-slate-500 leading-snug">
+              {label}
+            </p>
+            {badge}
+          </div>
+          <div
+            className={`${
+              isLongValue ? "text-lg sm:text-xl leading-snug" : "text-2xl leading-tight"
+            } font-extrabold text-slate-900 tabular-nums break-words`}
+          >
+            {value}
+          </div>
         </div>
-        <div className="text-2xl font-extrabold text-slate-900 tabular-nums leading-tight">
-          {value}
-        </div>
-        {subtitle && (
-          <div className="text-xs text-slate-500 leading-relaxed">{subtitle}</div>
+        {icon && (
+          <div
+            className={`flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl ${TONE_CLASSES[tone]}`}
+          >
+            {icon}
+          </div>
         )}
       </div>
-      {icon && (
+
+      {subtitle && (
         <div
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${TONE_CLASSES[tone]}`}
+          className={`stat-card-subtitle text-xs text-slate-500 leading-relaxed break-words ${
+            typeof subtitle === "string" ? "line-clamp-2" : ""
+          }`.trim()}
         >
-          {icon}
+          {subtitle}
         </div>
       )}
     </div>
