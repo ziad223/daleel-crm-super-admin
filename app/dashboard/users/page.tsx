@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Users, RefreshCw, AlertCircle, ShieldCheck, KeyRound, ShieldOff, X, Plus, Crown, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { formatNumber } from "@/lib/format";
 import { createProviderMember, formatProviderError, grantProviderCapability, listProviderTeam, resetProviderMemberPassword, revokeProviderCapability, setProviderMemberStatus, updateProviderMemberProfile, type ProviderTeamMember, type ApiError } from "@/lib/provider-api";
 import { useProviderAuthz } from "@/components/auth/ProviderAuthorizationProvider";
 import { capabilityLabel, providerCapabilityGroups, providerCapabilityPresets } from "@/lib/providerCapabilitiesCatalog";
@@ -22,13 +23,15 @@ type MeInfo = {
 };
 
 export default function ProviderTeamPage() {
-  const ar = useLanguage().locale === "ar";
+  const { locale } = useLanguage();
+  const ar = locale === "ar";
   const { user, isRoot, has, hasExplicit, refreshAuthz } = useProviderAuthz();
   const [team, setTeam] = useState<Member[]>([]);
   const [me, setMe] = useState<MeInfo | null>(null);
   const [canManageTeam, setCanManageTeam] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [expandedCaps, setExpandedCaps] = useState<Record<string, boolean>>({});
 
   const [resetTarget, setResetTarget] = useState<Member | null>(null);
   const [stepUpPassword, setStepUpPassword] = useState("");
@@ -109,6 +112,10 @@ export default function ProviderTeamPage() {
 
   const activeCount = team.filter((m) => m.status === "ACTIVE").length;
   const mfaCount = team.filter((m) => m.mfa_enrolled).length;
+  const disabledCount = team.filter((m) => m.status === "DISABLED").length;
+  const rootCount = team.filter((m) => m.is_root).length;
+  const toggleExpandedCaps = (memberId: string) =>
+    setExpandedCaps((prev) => ({ ...prev, [memberId]: !prev[memberId] }));
   const filteredTeam = team.filter((m) => (filter === "ALL" || m.status === filter) && `${m.display_name ?? ""} ${m.email}`.toLowerCase().includes(search.toLowerCase()));
   const canMutate = (member: Member) => canManageTeam && (isRoot || !member.is_root);
   const canGrant = (key: string) => isRoot || (key !== "provider.root" && hasExplicit(key));
@@ -182,31 +189,75 @@ export default function ProviderTeamPage() {
       )}
 
       {!loading && team.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 items-stretch gap-4">
           <StatCard
             label={ar ? "إجمالي المشرفين" : "Total Admins"}
-            value={String(team.length)}
+            value={formatNumber(team.length, locale, { isolate: false })}
             tone="primary"
             icon={<Users className="h-5 w-5" />}
           />
           <StatCard
             label={ar ? "الحسابات النشطة" : "Active Accounts"}
-            value={String(activeCount)}
+            value={formatNumber(activeCount, locale, { isolate: false })}
             tone="emerald"
             icon={<ShieldCheck className="h-5 w-5" />}
           />
           <StatCard
             label={ar ? "مفعّلو المصادقة الثنائية" : "MFA Enrolled"}
-            value={String(mfaCount)}
+            value={formatNumber(mfaCount, locale, { isolate: false })}
             tone="blue"
             icon={<KeyRound className="h-5 w-5" />}
           />
-          <StatCard label={ar ? "الحسابات المعطّلة" : "Disabled Accounts"} value={String(team.filter(m => m.status === "DISABLED").length)} tone="slate" icon={<ShieldOff className="h-5 w-5" />} />
-          <StatCard label={ar ? "المشرفون الجذريون" : "Root Admins"} value={String(team.filter(m => m.is_root).length)} tone="amber" icon={<Crown className="h-5 w-5" />} />
+          <StatCard
+            label={ar ? "الحسابات المعطّلة" : "Disabled Accounts"}
+            value={formatNumber(disabledCount, locale, { isolate: false })}
+            tone="slate"
+            icon={<ShieldOff className="h-5 w-5" />}
+          />
+          <StatCard
+            label={ar ? "المشرفون الجذريون" : "Root Admins"}
+            value={formatNumber(rootCount, locale, { isolate: false })}
+            tone="amber"
+            icon={<Crown className="h-5 w-5" />}
+          />
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 items-center">{(["ACTIVE", "DISABLED", "ALL"] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)} className={`rounded-lg px-3 py-2 text-sm ${filter === value ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-600"}`}>{value === "ACTIVE" ? (ar ? "النشطون" : "Active") : value === "DISABLED" ? (ar ? "المعطّلون" : "Disabled") : (ar ? "الكل" : "All")}</button>)}<input className="input max-w-xs" aria-label={ar ? "بحث عن مشرف" : "Search administrators"} placeholder={ar ? "ابحث بالاسم أو البريد" : "Search name or email"} value={search} onChange={e => setSearch(e.target.value)} /></div>
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/90 p-1">
+          {(["ACTIVE", "DISABLED", "ALL"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setFilter(value)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                filter === value
+                  ? "bg-[var(--primary)] text-white shadow-2xs"
+                  : "text-slate-600 hover:bg-white hover:text-slate-900"
+              }`}
+            >
+              {value === "ACTIVE"
+                ? ar
+                  ? "النشطون"
+                  : "Active"
+                : value === "DISABLED"
+                  ? ar
+                    ? "المعطّلون"
+                    : "Disabled"
+                  : ar
+                    ? "الكل"
+                    : "All"}
+            </button>
+          ))}
+        </div>
+        <input
+          className="input h-9 max-w-xs"
+          aria-label={ar ? "بحث عن مشرف" : "Search administrators"}
+          placeholder={ar ? "ابحث بالاسم أو البريد" : "Search name or email"}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
 
       <div className="table-wrap overflow-x-auto">
         {loading ? (
@@ -223,7 +274,15 @@ export default function ProviderTeamPage() {
               <tr>
                 <th>{ar ? "المشرف" : "Administrator"}</th>
                 <th>{ar ? "الحالة" : "Status"}</th>
-                <th>{ar ? "المصادقة الثنائية (MFA)" : "MFA Status"}</th>
+                <th>
+                  {ar ? (
+                    <>
+                      المصادقة الثنائية <bdi dir="ltr">MFA</bdi>
+                    </>
+                  ) : (
+                    "MFA Status"
+                  )}
+                </th>
                 <th>{ar ? "الصلاحيات المسندة" : "Capabilities"}</th>
                 {canManageTeam && <th>{ar ? "الإجراءات" : "Actions"}</th>}
               </tr>
@@ -231,23 +290,36 @@ export default function ProviderTeamPage() {
             <tbody>
               {filteredTeam.map((member) => {
                 const isSelf = me !== null && member.id === me.id;
+                const isExpanded = Boolean(expandedCaps[member.id]);
+                const visibleCaps = isExpanded
+                  ? member.capabilities
+                  : member.capabilities.slice(0, 3);
+                const extraCount = member.capabilities.length - 3;
+                const hiddenTooltip = member.capabilities
+                  .slice(3)
+                  .map((cap) => capabilityLabel(cap.key, locale))
+                  .join(" · ");
+
                 return (
                   <tr key={member.id}>
-                    <td className="text-start"><div className="flex items-center gap-1.5 font-bold">{member.display_name || member.email.split("@")[0]}{member.is_root && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 text-xs text-amber-800"><Crown className="h-3 w-3" />{ar ? "مدير جذري" : "Root"}</span>}</div><div dir="ltr" className="text-xs text-slate-500">
-                      {member.email}</div>
+                    <td className="text-start">
+                      <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                        <span>{member.display_name || member.email.split("@")[0]}</span>
+                        {member.is_root && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 whitespace-nowrap">
+                            <Crown className="h-3 w-3 shrink-0" />
+                            {ar ? "مدير جذري" : "Root"}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        <bdi dir="ltr" className="font-mono">
+                          {member.email}
+                        </bdi>
+                      </div>
                     </td>
                     <td>
-                      <StatusBadge
-                        status={member.status}
-                        label={
-                          member.status === "ACTIVE"
-                            ? ar
-                              ? "نشط"
-                              : "Active"
-                            : ar ? "معطّل" : "Disabled"
-                        }
-                        dot
-                      />
+                      <StatusBadge status={member.status} dot />
                     </td>
                     <td>
                       <StatusBadge
@@ -264,39 +336,120 @@ export default function ProviderTeamPage() {
                         dot
                       />
                     </td>
-                    <td className="whitespace-normal">
-                      <div className="flex flex-wrap gap-1.5">
+                    <td className="whitespace-normal max-w-md">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {member.capabilities.length === 0 ? (
                           <span className="text-xs text-slate-400">—</span>
                         ) : (
-                          member.capabilities.map((cap) => (
-                            <StatusBadge
-                              key={cap.key}
-                              variant="info"
-                              label={capabilityLabel(cap.key, ar ? "ar" : "en")}
-                            />
-                          ))
+                          <>
+                            {visibleCaps.map((cap) => (
+                              <StatusBadge
+                                key={cap.key}
+                                variant="info"
+                                label={capabilityLabel(cap.key, locale)}
+                              />
+                            ))}
+                            {extraCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => toggleExpandedCaps(member.id)}
+                                title={isExpanded ? undefined : hiddenTooltip}
+                                aria-expanded={isExpanded}
+                                aria-label={
+                                  isExpanded
+                                    ? ar
+                                      ? "إخفاء الصلاحيات الإضافية"
+                                      : "Collapse capabilities"
+                                    : ar
+                                      ? `عرض ${extraCount} صلاحيات إضافية`
+                                      : `Show ${extraCount} more capabilities`
+                                }
+                                className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-600 tabular-nums hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 transition-colors cursor-pointer"
+                              >
+                                {isExpanded ? (
+                                  ar ? (
+                                    "إخفاء"
+                                  ) : (
+                                    "Show less"
+                                  )
+                                ) : (
+                                  <bdi dir="ltr">+{extraCount}</bdi>
+                                )}
+                              </button>
+                            )}
+                          </>
                         )}
                       </div>
                     </td>
                     {canManageTeam && (
                       <td>
-                        {member.must_change_password && <div className="mb-1 text-xs text-amber-700">{ar ? "بانتظار تغيير كلمة المرور" : "Password change pending"}</div>}
-                        {canMutate(member) && <div className="flex flex-wrap gap-1"><button className="btn-outline btn-sm" onClick={() => openAction("profile", member)}>{ar ? "تعديل" : "Edit"}</button>{!isSelf && <><button className="btn-outline btn-sm" onClick={() => openAction("capabilities", member)}>{ar ? "الصلاحيات" : "Capabilities"}</button><button className="btn-outline btn-sm" onClick={() => openAction("status", member)}>{member.status === "ACTIVE" ? (ar ? "إيقاف" : "Disable") : (ar ? "تفعيل" : "Enable")}</button><button className="btn-outline btn-sm" onClick={() => openAction("password", member)}>{ar ? "كلمة المرور" : "Password"}</button></>}</div>}
-                        {!isSelf && canMutate(member) && member.mfa_enrolled ? (
-                          <button
-                            type="button"
-                            onClick={() => openResetModal(member)}
-                            className="btn-outline btn-sm text-red-700 border-red-200 hover:bg-red-50"
-                          >
-                            <ShieldOff className="h-3.5 w-3.5" />
-                            <span>{ar ? "تصفير 2FA" : "Reset 2FA"}</span>
-                          </button>
-                        ) : (
-                          <span className="text-xs text-slate-400">
-                            {isSelf ? (ar ? "حسابك" : "You") : "—"}
-                          </span>
+                        {member.must_change_password && (
+                          <div className="mb-1.5 text-xs font-medium text-amber-700">
+                            {ar ? "بانتظار تغيير كلمة المرور" : "Password change pending"}
+                          </div>
                         )}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {canMutate(member) && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn-outline btn-sm"
+                                onClick={() => openAction("profile", member)}
+                              >
+                                {ar ? "تعديل" : "Edit"}
+                              </button>
+                              {!isSelf && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-sm"
+                                    onClick={() => openAction("capabilities", member)}
+                                  >
+                                    {ar ? "الصلاحيات" : "Capabilities"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-sm"
+                                    onClick={() => openAction("status", member)}
+                                  >
+                                    {member.status === "ACTIVE"
+                                      ? ar
+                                        ? "إيقاف"
+                                        : "Disable"
+                                      : ar
+                                        ? "تفعيل"
+                                        : "Enable"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-outline btn-sm"
+                                    onClick={() => openAction("password", member)}
+                                  >
+                                    {ar ? "كلمة المرور" : "Password"}
+                                  </button>
+                                </>
+                              )}
+                            </>
+                          )}
+                          {!isSelf && canMutate(member) && member.mfa_enrolled && (
+                            <button
+                              type="button"
+                              onClick={() => openResetModal(member)}
+                              className="btn-outline btn-sm text-red-700 border-red-200 hover:bg-red-50"
+                            >
+                              <ShieldOff className="h-3.5 w-3.5" />
+                              <span>{ar ? "تصفير 2FA" : "Reset 2FA"}</span>
+                            </button>
+                          )}
+                          {isSelf && (
+                            <span className="text-xs font-medium text-slate-400">
+                              {ar ? "حسابك" : "You"}
+                            </span>
+                          )}
+                          {!canMutate(member) && !isSelf && (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </div>
                       </td>
                     )}
                   </tr>

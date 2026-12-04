@@ -23,7 +23,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { formatProviderError, providerGet } from "@/lib/provider-api";
-import { formatMoney, type PlatformBrandIdentity } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney, type PlatformBrandIdentity } from "@/lib/format";
 
 type CurrencyBucket = {
   currency_code: string;
@@ -292,6 +292,70 @@ export default function SuperAdminReportsPage() {
     OTHER: ["أخرى", "Other"],
   };
 
+  const renderMoneyMetric = (
+    singleVal: string | number,
+    getter: (b: CurrencyBucket) => string,
+    chipTone: "blue" | "emerald" | "amber",
+  ) => {
+    if (!isMultiCurrency || byCurrencyBuckets.length <= 1) {
+      const bucket = byCurrencyBuckets[0];
+      const val = isMultiCurrency && bucket ? getter(bucket) : singleVal;
+      const curr = isMultiCurrency && bucket ? bucket.currency_code : currency;
+      return <span className="ltr-nums">{fmtMoney(val, curr, locale)}</span>;
+    }
+    const toneStyle =
+      chipTone === "emerald"
+        ? "border-emerald-100 bg-emerald-50/75 text-slate-900"
+        : chipTone === "amber"
+          ? "border-amber-100 bg-amber-50/75 text-slate-900"
+          : "border-blue-100 bg-blue-50/75 text-slate-900";
+    return (
+      <div className="flex flex-col gap-1.5 pt-0.5">
+        {byCurrencyBuckets.map((b) => (
+          <span
+            key={b.currency_code}
+            className={`ltr-nums inline-flex w-fit max-w-full items-center rounded-lg border px-2 py-0.5 text-sm font-extrabold leading-snug ${toneStyle}`}
+          >
+            {fmtMoney(getter(b), b.currency_code, locale)}
+          </span>
+        ))}
+      </div>
+    );
+  };
+
+  const renderMoneySubtitle = (
+    prefix: string,
+    singleVal: string | number,
+    getter: (b: CurrencyBucket) => string,
+  ) => {
+    if (!isMultiCurrency || byCurrencyBuckets.length <= 1) {
+      const bucket = byCurrencyBuckets[0];
+      const val = isMultiCurrency && bucket ? getter(bucket) : singleVal;
+      const curr = isMultiCurrency && bucket ? bucket.currency_code : currency;
+      return (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-slate-500">{prefix}</span>
+          <span className="ltr-nums font-semibold text-slate-700">
+            {fmtMoney(val, curr, locale)}
+          </span>
+        </span>
+      );
+    }
+    return (
+      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+        <span className="font-semibold text-slate-500">{prefix}</span>
+        {byCurrencyBuckets.map((b) => (
+          <span
+            key={b.currency_code}
+            className="ltr-nums inline-flex items-center rounded-md border border-slate-200/80 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700"
+          >
+            {fmtMoney(getter(b), b.currency_code, locale)}
+          </span>
+        ))}
+      </div>
+    );
+  };
+
   return (
     <section className="space-y-6" id="provider-executive-report">
       <style>{`
@@ -332,13 +396,10 @@ export default function SuperAdminReportsPage() {
             </div>
             <div>
               <span className="font-bold text-slate-800">{t("تاريخ الإنشاء:", "Generated:")}</span>{" "}
-              <span dir="ltr" className="font-mono">
+              <span className="ltr-nums font-mono">
                 {data?.period.generated_at
-                  ? new Date(data.period.generated_at).toLocaleString(ar ? "ar-SA" : "en-US", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })
-                  : new Date().toLocaleDateString()}
+                  ? formatDateTime(data.period.generated_at, locale)
+                  : formatDate(new Date(), locale)}
               </span>
             </div>
           </div>
@@ -349,7 +410,18 @@ export default function SuperAdminReportsPage() {
       <PageHeader
         className="no-print"
         icon={<BarChart3 className="h-5 w-5" />}
-        title={t("التقارير التنفيذية للمنصة (SaaS Reports)", "SaaS Executive Reports")}
+        title={
+          ar ? (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <span>التقارير التنفيذية للمنصة</span>
+              <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-500">
+                <bdi dir="ltr">SaaS Reports</bdi>
+              </span>
+            </span>
+          ) : (
+            "SaaS Executive Reports"
+          )
+        }
         badge={
           <StatusBadge
             variant="success"
@@ -390,11 +462,7 @@ export default function SuperAdminReportsPage() {
               </button>
 
               {exportMenuOpen && (
-                <div
-                  className={`absolute top-full mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-40 ${
-                    ar ? "left-0" : "right-0"
-                  }`}
-                >
+                <div className="absolute end-0 top-full mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-40">
                   {exportOptions.map((opt) => (
                     <button
                       key={opt.key}
@@ -424,8 +492,8 @@ export default function SuperAdminReportsPage() {
       />
 
       {/* Controls Bar */}
-      <div className="no-print bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="no-print bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/90 p-1 w-fit">
           {(
             [
               ["7d", "آخر 7 أيام", "Last 7 Days"],
@@ -438,10 +506,10 @@ export default function SuperAdminReportsPage() {
               key={key}
               type="button"
               onClick={() => applyPreset(key)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold border transition-colors cursor-pointer ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 preset === key
-                  ? "bg-[var(--primary)] text-white border-[var(--primary)]"
-                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                  ? "bg-[var(--primary)] text-white shadow-2xs"
+                  : "text-slate-600 hover:bg-white hover:text-slate-900"
               }`}
             >
               {ar ? labelAr : labelEn}
@@ -449,16 +517,19 @@ export default function SuperAdminReportsPage() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2">
-            <label htmlFor="report-currency-filter" className="text-xs font-semibold text-slate-500">
+            <label
+              htmlFor="report-currency-filter"
+              className="text-xs font-semibold text-slate-500 whitespace-nowrap"
+            >
               {t("العملة:", "Currency:")}
             </label>
             <select
               id="report-currency-filter"
               value={selectedCurrency}
               onChange={(e) => applyCurrencyFilter(e.target.value)}
-              className="input py-1.5 text-xs font-mono w-auto"
+              className="input h-9 py-0 text-xs font-mono w-auto min-w-[170px]"
             >
               <option value="ALL">{t("جميع العملات (مفصولة)", "All Currencies (Separated)")}</option>
               {availableCurrencies.map((c) => (
@@ -469,8 +540,14 @@ export default function SuperAdminReportsPage() {
             </select>
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-500">{t("من:", "From:")}</label>
+            <label
+              htmlFor="report-date-from"
+              className="text-xs font-semibold text-slate-500 whitespace-nowrap"
+            >
+              {t("من:", "From:")}
+            </label>
             <input
+              id="report-date-from"
               type="date"
               dir="ltr"
               value={dateFrom}
@@ -478,12 +555,18 @@ export default function SuperAdminReportsPage() {
                 setPreset("custom");
                 setDateFrom(e.target.value);
               }}
-              className="input py-1.5 text-xs w-auto"
+              className="input h-9 py-0 text-xs tabular-nums w-auto"
             />
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-500">{t("إلى:", "To:")}</label>
+            <label
+              htmlFor="report-date-to"
+              className="text-xs font-semibold text-slate-500 whitespace-nowrap"
+            >
+              {t("إلى:", "To:")}
+            </label>
             <input
+              id="report-date-to"
               type="date"
               dir="ltr"
               value={dateTo}
@@ -491,14 +574,14 @@ export default function SuperAdminReportsPage() {
                 setPreset("custom");
                 setDateTo(e.target.value);
               }}
-              className="input py-1.5 text-xs w-auto"
+              className="input h-9 py-0 text-xs tabular-nums w-auto"
             />
           </div>
           <button
             type="button"
             disabled={loading}
             onClick={() => void load()}
-            className="btn-primary btn-sm"
+            className="btn-primary h-9 px-4 text-xs"
           >
             {t("تطبيق", "Apply")}
           </button>
@@ -551,56 +634,53 @@ export default function SuperAdminReportsPage() {
           )}
 
           {/* Financial & Tenant KPIs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-stretch gap-4">
             <StatCard
               className="print-card"
-              label={t("الإيراد الشهري المتكرر (Paid MRR)", "Paid MRR")}
-              value={
-                isMultiCurrency
-                  ? byCurrencyBuckets
-                      .map((b) => fmtMoney(b.paid_mrr, b.currency_code, locale))
-                      .join(" · ")
-                  : fmtMoney(data.kpis.paid_mrr, currency, locale)
+              label={
+                ar ? (
+                  <>
+                    الإيراد الشهري المتكرر{" "}
+                    <bdi dir="ltr" className="font-semibold text-slate-400">
+                      Paid MRR
+                    </bdi>
+                  </>
+                ) : (
+                  "Paid MRR"
+                )
               }
+              value={renderMoneyMetric(data.kpis.paid_mrr, (b) => b.paid_mrr, "blue")}
               tone="primary"
               icon={<TrendingUp className="h-5 w-5" />}
-              subtitle={
-                isMultiCurrency
-                  ? `ARR: ${byCurrencyBuckets.map((b) => fmtMoney(b.paid_arr, b.currency_code, locale)).join(" · ")}`
-                  : `ARR: ${fmtMoney(data.kpis.paid_arr, currency, locale)}`
-              }
+              subtitle={renderMoneySubtitle("ARR:", data.kpis.paid_arr, (b) => b.paid_arr)}
             />
             <StatCard
               className="print-card"
               label={t("فواتير الفترة المحصّلة", "Collected in Period")}
-              value={
-                isMultiCurrency
-                  ? byCurrencyBuckets
-                      .map((b) => fmtMoney(b.collected_in_period, b.currency_code, locale))
-                      .join(" · ")
-                  : fmtMoney(data.kpis.collected_in_period, currency, locale)
-              }
+              value={renderMoneyMetric(
+                data.kpis.collected_in_period,
+                (b) => b.collected_in_period,
+                "emerald",
+              )}
               tone="emerald"
               icon={<Coins className="h-5 w-5" />}
-              subtitle={
-                isMultiCurrency
-                  ? `${t("المفوتر:", "Billed:")} ${byCurrencyBuckets.map((b) => fmtMoney(b.billed_in_period, b.currency_code, locale)).join(" · ")}`
-                  : `${t("المفوتر:", "Billed:")} ${fmtMoney(data.kpis.billed_in_period, currency, locale)}`
-              }
+              subtitle={renderMoneySubtitle(
+                t("المفوتر:", "Billed:"),
+                data.kpis.billed_in_period,
+                (b) => b.billed_in_period,
+              )}
             />
             <StatCard
               className="print-card"
               label={t("مستحقات اشتراكات مفتوحة", "Outstanding Receivables")}
-              value={
-                isMultiCurrency
-                  ? byCurrencyBuckets
-                      .map((b) => fmtMoney(b.outstanding_invoices_total, b.currency_code, locale))
-                      .join(" · ")
-                  : fmtMoney(data.kpis.outstanding_invoices_total, currency, locale)
-              }
+              value={renderMoneyMetric(
+                data.kpis.outstanding_invoices_total,
+                (b) => b.outstanding_invoices_total,
+                "amber",
+              )}
               tone="amber"
               icon={<Coins className="h-5 w-5" />}
-              subtitle={t("غير محصّلة (غير شامل Demo)", "Unpaid B2B invoices (excl. Demo)")}
+              subtitle={t("فواتير غير محصّلة (دون بيئات الديمو)", "Unpaid B2B invoices (excl. Demo)")}
             />
             <StatCard
               className="print-card"
@@ -608,7 +688,7 @@ export default function SuperAdminReportsPage() {
               value={data.kpis.active_paid_companies}
               tone="blue"
               icon={<Building2 className="h-5 w-5" />}
-              subtitle={`${t("تجريبي/سماح/Demo:", "Trial/Grace/Demo:")} ${data.kpis.trial_companies} / ${data.kpis.grace_companies} / ${data.kpis.demo_sandboxes}`}
+              subtitle={`${t("تجريبي / سماح / ديمو:", "Trial / Grace / Demo:")} ${data.kpis.trial_companies} / ${data.kpis.grace_companies} / ${data.kpis.demo_sandboxes}`}
             />
           </div>
 
@@ -682,43 +762,56 @@ export default function SuperAdminReportsPage() {
           {/* Plan Mix + Subscription Health Radar */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Plan Mix */}
-            <div className="print-card bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4 text-start">
+            <div className="print-card bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-4 text-start">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-[var(--primary)]" />
-                <h2 className="text-base font-bold text-slate-900">
-                  {t("توزيع الباقات ومساهمة الإيراد (MRR)", "Plan Mix & MRR Contribution")}
+                <h2 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-900">
+                  <span>{t("توزيع الباقات ومساهمة الإيراد", "Plan Mix & MRR Contribution")}</span>
+                  {ar && (
+                    <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">
+                      <bdi dir="ltr">MRR</bdi>
+                    </span>
+                  )}
                 </h2>
               </div>
 
               {data.plan_distribution.length === 0 ? (
                 <EmptyState title={t("لا توجد باقات مسجلة", "No plans configured")} />
               ) : (
-                <div className="space-y-3.5">
+                <div className="space-y-3">
                   {data.plan_distribution.map((plan) => {
                     const planCurr = plan.currency_code || currency;
                     return (
-                      <div key={`${plan.plan_id}-${planCurr}`} className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <div>
-                            <span className="font-bold text-slate-900">{plan.name}</span>{" "}
-                            <span dir="ltr" className="font-mono text-slate-400">
-                              ({plan.code})
+                      <div
+                        key={`${plan.plan_id}-${planCurr}`}
+                        className="rounded-xl border border-slate-100 bg-slate-50/45 p-3 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span className="font-bold text-slate-900">{plan.name}</span>
+                            <span className="font-mono text-[11px] uppercase text-slate-400">
+                              <bdi dir="ltr">{plan.code}</bdi>
+                            </span>
+                            <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-mono font-bold text-slate-700">
+                              <bdi dir="ltr">{planCurr}</bdi>
                             </span>
                           </div>
-                          <div className="flex items-center gap-2.5 tabular-nums">
+                          <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
                             <StatusBadge
                               variant="info"
                               label={`${plan.active_tenants} ${t("شركة", "tenants")}`}
                             />
-                            <span dir="ltr" className="font-bold text-slate-900">
+                            <span className="ltr-nums font-bold text-slate-900 min-w-[88px] text-end">
                               {fmtMoney(plan.mrr_contribution, planCurr, locale)}
                             </span>
-                            <span className="text-slate-500 font-semibold">({plan.share_percent}%)</span>
+                            <span className="ltr-nums text-slate-500 font-semibold w-11 text-end">
+                              {plan.share_percent}%
+                            </span>
                           </div>
                         </div>
-                        <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-2.5 w-full rounded-full bg-slate-200/70 overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-blue-600"
+                            className="h-full rounded-full bg-[var(--primary)] transition-all duration-300"
                             style={{ width: `${Math.max(plan.active_tenants > 0 ? 6 : 0, plan.share_percent)}%` }}
                           />
                         </div>
@@ -730,7 +823,7 @@ export default function SuperAdminReportsPage() {
             </div>
 
             {/* Subscription Health & Renewal Radar */}
-            <div className="print-card bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4 text-start">
+            <div className="print-card bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-4 text-start">
               <div className="flex items-center gap-2">
                 <CalendarClock className="w-4 h-4 text-[var(--primary)]" />
                 <h2 className="text-base font-bold text-slate-900">
@@ -761,9 +854,9 @@ export default function SuperAdminReportsPage() {
                 {Object.entries(data.subscription_health.by_status).map(([st, count]) => (
                   <div
                     key={st}
-                    className="rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 flex items-center justify-between"
+                    className="rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 flex items-center justify-between gap-2"
                   >
-                    <StatusBadge status={st} label={st} />
+                    <StatusBadge status={st} dot />
                     <span className="font-bold text-sm text-slate-900 tabular-nums">{count}</span>
                   </div>
                 ))}
@@ -772,7 +865,7 @@ export default function SuperAdminReportsPage() {
               <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 flex items-center justify-between text-xs text-slate-600">
                 <span className="inline-flex items-center gap-1.5 font-semibold">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  {t("شركات جديدة خلال الفترة (غير Demo)", "New Paid Companies in Period")}
+                  {t("شركات جديدة خلال الفترة (دون بيئات الديمو)", "New Paid Companies in Period")}
                 </span>
                 <span className="font-bold text-slate-900 tabular-nums">
                   {data.kpis.new_companies_in_period}
@@ -782,13 +875,18 @@ export default function SuperAdminReportsPage() {
           </div>
 
           {/* Support Desk SLA Section */}
-          <div className="print-card bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-5 text-start">
+          <div className="print-card bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-5 text-start">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <LifeBuoy className="w-5 h-5 text-[var(--primary)]" />
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    {t("مؤشرات جودة الدعم الفني (Support Desk SLA)", "Support Desk SLA Performance")}
+                  <h2 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-900">
+                    <span>{t("مؤشرات جودة الدعم الفني", "Support Desk SLA Performance")}</span>
+                    {ar && (
+                      <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">
+                        <bdi dir="ltr">Support Desk SLA</bdi>
+                      </span>
+                    )}
                   </h2>
                   <p className="text-xs text-slate-500">
                     {t(

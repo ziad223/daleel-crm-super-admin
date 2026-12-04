@@ -9,14 +9,18 @@ import {
   AlertCircle,
   Sliders,
   ExternalLink,
+  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { formatDate } from "@/lib/format";
 import { providerGet, providerSend, type ApiError } from "@/lib/provider-api";
+import { CapabilityAction } from "@/components/auth/CapabilityGuard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { FormField } from "@/components/ui/FormField";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Modal } from "@/components/ui/Modal";
 
 type Company = {
   id: string;
@@ -28,13 +32,15 @@ type Company = {
 type Plan = { id: string; code: string; display_name: string };
 
 export default function SubscriptionsPage() {
-  const ar = useLanguage().locale === "ar";
+  const { locale } = useLanguage();
+  const ar = locale === "ar";
   const [companies, setCompanies] = useState<Company[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [plansLoaded, setPlansLoaded] = useState(false);
   const [plansError, setPlansError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
 
   const [form, setForm] = useState({
     tenant: "",
@@ -46,6 +52,7 @@ export default function SubscriptionsPage() {
   });
 
   const [errorMsg, setErrorMsg] = useState("");
+  const [modalError, setModalError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
   const load = useCallback(async () => {
@@ -85,10 +92,20 @@ export default function SubscriptionsPage() {
     void load();
   }, [load]);
 
+  function openAssignModal(preselectTenantId?: string) {
+    setModalError("");
+    setSuccessMsg("");
+    if (preselectTenantId) {
+      setForm((current) => ({ ...current, tenant: preselectTenantId }));
+    }
+    setModalOpen(true);
+  }
+
   async function assign(event: FormEvent) {
     event.preventDefault();
     if (busy || !plansLoaded || !form.tenant || !form.plan_id) return;
     setBusy(true);
+    setModalError("");
     setErrorMsg("");
     setSuccessMsg("");
     try {
@@ -112,6 +129,7 @@ export default function SubscriptionsPage() {
         : "Company subscription saved successfully.";
       setSuccessMsg(ok);
       toast.success(ok);
+      setModalOpen(false);
       await load();
     } catch (caught) {
       const err = caught as ApiError;
@@ -120,7 +138,7 @@ export default function SubscriptionsPage() {
         (ar
           ? "تعذر حفظ الاشتراك. قد يتطلب الإجراء تحققًا إضافيًا."
           : "Unable to save subscription. Step-up verification may be required.");
-      setErrorMsg(msg);
+      setModalError(msg);
       toast.error(msg);
     } finally {
       setBusy(false);
@@ -131,6 +149,7 @@ export default function SubscriptionsPage() {
     if (busy || !form.tenant) return;
     if (mode === "change" && (!plansLoaded || !form.plan_id)) return;
     setBusy(true);
+    setModalError("");
     setErrorMsg("");
     setSuccessMsg("");
     try {
@@ -157,13 +176,14 @@ export default function SubscriptionsPage() {
             : "Plan changed without deleting data.";
       setSuccessMsg(ok);
       toast.success(ok);
+      setModalOpen(false);
       await load();
     } catch (caught) {
       const err = caught as ApiError;
       const msg =
         err.message ||
         (ar ? "تعذر تنفيذ العملية على الاشتراك." : "Unable to update subscription.");
-      setErrorMsg(msg);
+      setModalError(msg);
       toast.error(msg);
     } finally {
       setBusy(false);
@@ -181,15 +201,27 @@ export default function SubscriptionsPage() {
             : "Assign plans to tenant workspaces, renew billing cycles, and configure custom limit overrides."
         }
         actions={
-          <button
-            type="button"
-            disabled={loading || busy}
-            onClick={() => void load()}
-            className="btn-outline"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            <span>{ar ? "تحديث" : "Refresh"}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={loading || busy}
+              onClick={() => void load()}
+              className="btn-outline"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span>{ar ? "تحديث" : "Refresh"}</span>
+            </button>
+            <CapabilityAction requiredCapabilities={["company.subscription.manage", "plans.manage"]}>
+              <button
+                type="button"
+                onClick={() => openAssignModal()}
+                className="btn-primary"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{ar ? "تعيين / تحديث اشتراك" : "Assign / Update Subscription"}</span>
+              </button>
+            </CapabilityAction>
+          </div>
         }
       />
 
@@ -223,143 +255,6 @@ export default function SubscriptionsPage() {
         </div>
       )}
 
-      <form
-        onSubmit={(e) => void assign(e)}
-        className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-5"
-      >
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3.5 text-start">
-          <Sliders className="w-4 h-4 text-[var(--primary)]" />
-          <h2 className="font-bold text-slate-900">
-            {ar ? "تعيين أو تحديث اشتراك شركة" : "Assign or Modify Company Subscription"}
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <FormField label={ar ? "الشركة" : "Target Company"} htmlFor="sub-company" required>
-            <select
-              id="sub-company"
-              required
-              className="input"
-              value={form.tenant}
-              onChange={(event) => setForm({ ...form, tenant: event.target.value })}
-            >
-              <option value="">{ar ? "اختر الشركة…" : "Select company…"}</option>
-              {companies.map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.display_name}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label={ar ? "الباقة" : "Subscription Plan"} htmlFor="sub-plan" required>
-            <select
-              id="sub-plan"
-              required
-              disabled={!plansLoaded || loading}
-              className="input"
-              value={form.plan_id}
-              onChange={(event) => setForm({ ...form, plan_id: event.target.value })}
-            >
-              <option value="">{ar ? "اختر الباقة…" : "Select plan…"}</option>
-              {plans.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {plan.display_name} ({plan.code})
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label={ar ? "دورة الفوترة" : "Billing Cycle"} htmlFor="sub-cycle" required>
-            <select
-              id="sub-cycle"
-              className="input"
-              value={form.billing_cycle}
-              onChange={(event) =>
-                setForm({ ...form, billing_cycle: event.target.value })
-              }
-            >
-              <option value="MONTHLY">{ar ? "شهري (MONTHLY)" : "Monthly"}</option>
-              <option value="ANNUAL">{ar ? "سنوي (ANNUAL)" : "Annual"}</option>
-            </select>
-          </FormField>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-slate-100">
-          <FormField
-            label={ar ? "مفتاح الحد المراد تجاوزه (اختياري)" : "Limit Key Override (Optional)"}
-            htmlFor="sub-limit-key"
-          >
-            <select
-              id="sub-limit-key"
-              className="input"
-              value={form.key}
-              onChange={(event) => setForm({ ...form, key: event.target.value })}
-            >
-              <option value="max_users">
-                {ar ? "الحد الأقصى للمستخدمين (max_users)" : "Max Users (max_users)"}
-              </option>
-              <option value="max_leads_per_month">
-                {ar
-                  ? "الحد الشهري للعملاء المحتملين (max_leads_per_month)"
-                  : "Monthly Leads (max_leads_per_month)"}
-              </option>
-            </select>
-          </FormField>
-
-          <FormField
-            label={ar ? "القيمة المخصصة" : "Custom Limit Value"}
-            htmlFor="sub-limit-value"
-          >
-            <input
-              id="sub-limit-value"
-              type="number"
-              min="0"
-              dir="ltr"
-              className="input tabular-nums"
-              placeholder={ar ? "اتركه فارغًا لاعتماد حد الباقة" : "Leave blank for default"}
-              value={form.value}
-              onChange={(event) => setForm({ ...form, value: event.target.value })}
-            />
-          </FormField>
-
-          <FormField
-            label={ar ? "سبب الاستثناء" : "Override Reason"}
-            htmlFor="sub-limit-reason"
-          >
-            <input
-              id="sub-limit-reason"
-              className="input"
-              placeholder={ar ? "مثال: اتفاقية عميل مؤسسي" : "e.g. Enterprise contract"}
-              value={form.reason}
-              onChange={(event) => setForm({ ...form, reason: event.target.value })}
-            />
-          </FormField>
-        </div>
-
-        <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
-          <button
-            type="button"
-            disabled={busy || !form.tenant}
-            className="btn-outline"
-            onClick={() => void quickAction("renew")}
-          >
-            {ar ? "تجديد الشركة المختارة" : "Renew Selected"}
-          </button>
-          <button
-            type="button"
-            disabled={busy || !plansLoaded || !form.tenant || !form.plan_id}
-            className="btn-outline"
-            onClick={() => void quickAction("change")}
-          >
-            {ar ? "تغيير الباقة فقط" : "Change Plan Only"}
-          </button>
-          <button type="submit" disabled={busy || !plansLoaded || !form.tenant || !form.plan_id} className="btn-primary">
-            {busy ? (ar ? "جارٍ الحفظ…" : "Saving…") : ar ? "حفظ وتفعيل الاشتراك" : "Save Subscription"}
-          </button>
-        </div>
-      </form>
-
       <div className="table-wrap overflow-x-auto">
         {loading ? (
           <div className="p-6 space-y-3">
@@ -387,33 +282,53 @@ export default function SubscriptionsPage() {
                   <td>
                     <StatusBadge
                       variant={company.plan_code ? "info" : "neutral"}
-                      label={company.plan_code ?? (ar ? "غير محددة" : "None")}
-                    />
-                  </td>
-                  <td>
-                    <StatusBadge
-                      status={company.subscription_status}
-                      label={company.subscription_status ?? (ar ? "غير نشط" : "Inactive")}
-                      dot
-                    />
-                  </td>
-                  <td className="text-slate-600 text-xs tabular-nums">
-                    {company.current_period_ends_at
-                      ? new Date(company.current_period_ends_at).toLocaleDateString(
-                          ar ? "ar-EG" : "en-US",
+                      label={
+                        company.plan_code ? (
+                          <bdi dir="ltr" className="font-mono uppercase">
+                            {company.plan_code}
+                          </bdi>
+                        ) : ar ? (
+                          "غير محددة"
+                        ) : (
+                          "None"
                         )
-                      : ar
-                        ? "بلا تاريخ"
-                        : "No end date"}
+                      }
+                    />
                   </td>
                   <td>
-                    <Link
-                      href={`/dashboard/companies/${company.id}`}
-                      className="btn-ghost btn-sm"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>{ar ? "عرض الشركة" : "Open"}</span>
-                    </Link>
+                    <StatusBadge status={company.subscription_status ?? "INACTIVE"} dot />
+                  </td>
+                  <td className="text-slate-600 text-xs">
+                    {company.current_period_ends_at ? (
+                      <span className="ltr-nums font-mono">
+                        {formatDate(company.current_period_ends_at, locale)}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">
+                        {ar ? "بلا تاريخ" : "No end date"}
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <CapabilityAction requiredCapabilities={["company.subscription.manage", "plans.manage"]}>
+                        <button
+                          type="button"
+                          onClick={() => openAssignModal(company.id)}
+                          className="btn-outline btn-sm"
+                        >
+                          <Sliders className="w-3.5 h-3.5" />
+                          <span>{ar ? "تعديل الاشتراك" : "Manage"}</span>
+                        </button>
+                      </CapabilityAction>
+                      <Link
+                        href={`/dashboard/companies/${company.id}`}
+                        className="btn-ghost btn-sm"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>{ar ? "عرض الشركة" : "Open"}</span>
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -421,6 +336,192 @@ export default function SubscriptionsPage() {
           </table>
         )}
       </div>
+
+      <Modal
+        isOpen={modalOpen}
+        onClose={() => {
+          if (!busy) setModalOpen(false);
+        }}
+        maxWidth="2xl"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-[var(--primary)]" />
+            <span>
+              {ar ? "تعيين أو تحديث اشتراك شركة" : "Assign or Modify Company Subscription"}
+            </span>
+          </span>
+        }
+      >
+        <form onSubmit={(e) => void assign(e)} className="space-y-5">
+          {modalError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{modalError}</span>
+            </div>
+          )}
+
+          {plansError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+              <span className="flex-1">
+                {ar
+                  ? "تعذر تحميل الباقات. أعد المحاولة قبل تعيين الاشتراك أو تغيير الباقة."
+                  : "Plans could not be loaded. Retry before assigning a subscription or changing its plan."}
+              </span>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void load()}
+                className="btn-outline btn-sm"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                {ar ? "إعادة المحاولة" : "Retry"}
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <FormField label={ar ? "الشركة" : "Target Company"} htmlFor="sub-company" required>
+              <select
+                id="sub-company"
+                required
+                className="input"
+                value={form.tenant}
+                onChange={(event) => setForm({ ...form, tenant: event.target.value })}
+              >
+                <option value="">{ar ? "اختر الشركة…" : "Select company…"}</option>
+                {companies.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.display_name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            <FormField label={ar ? "الباقة" : "Subscription Plan"} htmlFor="sub-plan" required>
+              <select
+                id="sub-plan"
+                required
+                disabled={!plansLoaded || loading}
+                className="input"
+                value={form.plan_id}
+                onChange={(event) => setForm({ ...form, plan_id: event.target.value })}
+              >
+                <option value="">{ar ? "اختر الباقة…" : "Select plan…"}</option>
+                {plans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {plan.display_name} ({plan.code})
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            <FormField label={ar ? "دورة الفوترة" : "Billing Cycle"} htmlFor="sub-cycle" required>
+              <select
+                id="sub-cycle"
+                className="input"
+                value={form.billing_cycle}
+                onChange={(event) =>
+                  setForm({ ...form, billing_cycle: event.target.value })
+                }
+              >
+                <option value="MONTHLY">{ar ? "شهري" : "Monthly"}</option>
+                <option value="ANNUAL">{ar ? "سنوي" : "Annual"}</option>
+              </select>
+            </FormField>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-slate-100">
+            <FormField
+              label={ar ? "مفتاح الحد المراد تجاوزه (اختياري)" : "Limit Key Override (Optional)"}
+              htmlFor="sub-limit-key"
+            >
+              <select
+                id="sub-limit-key"
+                className="input"
+                value={form.key}
+                onChange={(event) => setForm({ ...form, key: event.target.value })}
+              >
+                <option value="max_users">
+                  {ar ? "الحد الأقصى للمستخدمين (max_users)" : "Max Users (max_users)"}
+                </option>
+                <option value="max_leads_per_month">
+                  {ar
+                    ? "الحد الشهري للعملاء المحتملين (max_leads_per_month)"
+                    : "Monthly Leads (max_leads_per_month)"}
+                </option>
+              </select>
+            </FormField>
+
+            <FormField
+              label={ar ? "القيمة المخصصة" : "Custom Limit Value"}
+              htmlFor="sub-limit-value"
+            >
+              <input
+                id="sub-limit-value"
+                type="number"
+                min="0"
+                dir="ltr"
+                className="input tabular-nums"
+                placeholder={ar ? "اتركه فارغًا لاعتماد حد الباقة" : "Leave blank for default"}
+                value={form.value}
+                onChange={(event) => setForm({ ...form, value: event.target.value })}
+              />
+            </FormField>
+
+            <FormField
+              label={ar ? "سبب الاستثناء" : "Override Reason"}
+              htmlFor="sub-limit-reason"
+            >
+              <input
+                id="sub-limit-reason"
+                className="input"
+                placeholder={ar ? "مثال: اتفاقية عميل مؤسسي" : "e.g. Enterprise contract"}
+                value={form.reason}
+                onChange={(event) => setForm({ ...form, reason: event.target.value })}
+              />
+            </FormField>
+          </div>
+
+          <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
+            <button
+              type="button"
+              disabled={busy || !form.tenant}
+              className="btn-outline"
+              onClick={() => void quickAction("renew")}
+            >
+              {ar ? "تجديد الشركة المختارة" : "Renew Selected"}
+            </button>
+            <button
+              type="button"
+              disabled={busy || !plansLoaded || !form.tenant || !form.plan_id}
+              className="btn-outline"
+              onClick={() => void quickAction("change")}
+            >
+              {ar ? "تغيير الباقة فقط" : "Change Plan Only"}
+            </button>
+            <button
+              type="submit"
+              disabled={busy || !plansLoaded || !form.tenant || !form.plan_id}
+              className="btn-primary"
+            >
+              {busy
+                ? ar
+                  ? "جارٍ الحفظ…"
+                  : "Saving…"
+                : ar
+                  ? "حفظ وتفعيل الاشتراك"
+                  : "Save Subscription"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </section>
   );
 }

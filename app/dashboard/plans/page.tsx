@@ -16,6 +16,7 @@ import {
   Package,
   Building2,
   Coins,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -24,6 +25,7 @@ import {
   DEFAULT_CURRENCY_CATALOG,
   DEFAULT_SUPPORTED_CURRENCIES,
   formatMoney,
+  formatNumber,
   type ProviderCurrencyCatalogItem,
   type ProviderCurrencySettings,
 } from "@/lib/format";
@@ -54,12 +56,12 @@ type Plan = {
 const FEATURE_LABELS: Record<string, { ar: string; en: string }> = {
   branding: { ar: "الهوية البصرية والشعار والختم", en: "White-Label Branding & Stamp" },
   products_catalog: { ar: "كتالوج المنتجات والخدمات", en: "Products & Services Catalog" },
-  multi_pipeline: { ar: "تعدد مسارات المبيعات (Multi-Pipeline)", en: "Multiple Sales Pipelines" },
+  multi_pipeline: { ar: "تعدد مسارات المبيعات", en: "Multiple Sales Pipelines" },
   custom_fields: { ar: "الحقول والوسوم المخصصة", en: "Custom Taxonomy & Fields" },
   advanced_reports: { ar: "التقارير التحليلية المتقدمة", en: "Advanced Analytics Reports" },
   support_portal: { ar: "بوابة الدعم الفني", en: "Customer Support Portal" },
-  priority_support: { ar: "أولوية الدعم و SLA", en: "Priority SLA Support" },
-  api_access: { ar: "الربط البرمجي الخارجي (API)", en: "External API Access" },
+  priority_support: { ar: "أولوية الدعم واتفاقية مستوى الخدمة", en: "Priority SLA Support" },
+  api_access: { ar: "الربط البرمجي الخارجي", en: "External API Access" },
 };
 
 export default function PlansPage() {
@@ -243,7 +245,9 @@ export default function PlansPage() {
   }
 
   const formatLimit = (val: number | null | undefined) =>
-    val === null || val === undefined ? t("غير محدود", "Unlimited") : val.toLocaleString();
+    val === null || val === undefined
+      ? t("غير محدود", "Unlimited")
+      : formatNumber(val, locale, { isolate: false });
 
   const planModalCurrencyOptions = Array.from(
     new Set([...supportedCurrencies, ...(form.currency_code ? [form.currency_code] : [])]),
@@ -254,10 +258,20 @@ export default function PlansPage() {
       <PageHeader
         icon={<Layers className="h-5 w-5" />}
         title={t("إدارة الباقات والتسعير الديناميكي", "Dynamic Plans, Quotas & Feature Matrix")}
-        subtitle={t(
-          "تحكم كامل في أسعار الباقات الشهرية والسنوية، السعة التشغيلية، والمزايا الافتراضية مع حماية أسعار المشتركين الحاليين (Grandfathering).",
-          "Configure monthly/annual pricing, operational quotas, and default feature flags with automatic price grandfathering for active subscribers.",
-        )}
+        subtitle={
+          ar ? (
+            <>
+              تحكم كامل في أسعار الباقات الشهرية والسنوية، السعة التشغيلية، والمزايا الافتراضية مع
+              حماية أسعار المشتركين الحاليين{" "}
+              <span className="inline-flex rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                <bdi dir="ltr">Price Grandfathering</bdi>
+              </span>
+              .
+            </>
+          ) : (
+            "Configure monthly/annual pricing, operational quotas, and default feature flags with automatic price grandfathering for active subscribers."
+          )
+        }
         actions={
           <button
             type="button"
@@ -400,12 +414,32 @@ export default function PlansPage() {
       {activeTab === "catalog" && <div className="space-y-6">
 
       {/* Grandfathering Assurance Banner */}
-      <div className="rounded-2xl border border-blue-100 bg-blue-50/70 px-5 py-3.5 flex items-center gap-3 text-xs text-blue-900">
-        <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0" />
+      <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 px-5 py-3.5 flex items-start sm:items-center gap-3 text-xs text-blue-950 leading-relaxed text-start">
+        <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0 mt-0.5 sm:mt-0" />
         <span>
-          {t(
-            "حماية الأسعار المتفق عليها (Price Grandfathering): تعديل أسعار الباقات هنا يُطبّق على الاشتراكات الجديدة فقط، بينما تحتفظ جميع الشركات الحالية بسعرها المتفق عليه (agreed_price) حتى تغييره يدويًا.",
-            "Price Grandfathering Active: Updating catalog prices applies to new subscriptions only; existing companies keep their locked agreed_price.",
+          {ar ? (
+            <>
+              <strong className="font-bold text-blue-950">حماية الأسعار المتفق عليها</strong>{" "}
+              <span className="inline-flex rounded-md border border-blue-200 bg-white/85 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-800">
+                <bdi dir="ltr">Price Grandfathering</bdi>
+              </span>
+              {" — "}تعديل أسعار الباقات هنا يُطبّق على الاشتراكات الجديدة فقط، بينما تحتفظ جميع
+              الشركات الحالية بسعرها المتفق عليه{" "}
+              <code className="rounded border border-blue-200/80 bg-white/85 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-900">
+                <bdi dir="ltr">agreed_price</bdi>
+              </code>{" "}
+              حتى تغييره يدويًا.
+            </>
+          ) : (
+            <>
+              <strong className="font-bold text-blue-950">Price Grandfathering Active:</strong>{" "}
+              Updating catalog prices applies to new subscriptions only; existing companies keep
+              their locked{" "}
+              <code className="rounded border border-blue-200/80 bg-white/85 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-900">
+                <bdi dir="ltr">agreed_price</bdi>
+              </code>
+              .
+            </>
           )}
         </span>
       </div>
@@ -421,7 +455,7 @@ export default function PlansPage() {
       )}
 
       {loading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 items-stretch gap-6">
           {[1, 2, 3].map((idx) => (
             <div key={idx} className="stat-card animate-pulse space-y-4 h-96" />
           ))}
@@ -431,10 +465,19 @@ export default function PlansPage() {
           <EmptyState title={t("لا توجد باقات مسجلة بعد", "No subscription plans configured yet")} />
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {plans.map((plan) => {
+        <div className="grid grid-cols-1 lg:grid-cols-3 items-stretch gap-6">
+          {plans.map((plan, planIndex) => {
             const isActive = plan.is_active ?? plan.status === "ACTIVE";
             const currency = plan.currency_code || plan.currency || defaultCurrency;
+            const normalizedCode = plan.code.trim().toUpperCase();
+            const hasExplicitPro = plans.some((p) => {
+              const code = p.code.trim().toUpperCase();
+              return code === "PRO" || code === "PROFESSIONAL";
+            });
+            const isRecommended =
+              normalizedCode === "PRO" ||
+              normalizedCode === "PROFESSIONAL" ||
+              (!hasExplicitPro && plans.length === 3 && planIndex === 1);
             const monthlyFormatted = formatMoney(
               plan.monthly_price ?? plan.price_monthly_minor / 100,
               currency,
@@ -449,15 +492,38 @@ export default function PlansPage() {
             return (
               <article
                 key={plan.id}
-                className="stat-card flex flex-col justify-between space-y-5 text-start"
+                className={`relative overflow-hidden stat-card h-full flex flex-col justify-between gap-5 text-start ${
+                  isRecommended
+                    ? "border-[var(--primary)]/60 ring-2 ring-[var(--primary)]/15 shadow-md"
+                    : ""
+                }`.trim()}
               >
-                <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-lg font-bold text-slate-900">{plan.display_name}</h2>
-                      <p className="text-xs font-mono text-slate-400 uppercase mt-0.5">{plan.code}</p>
+                {isRecommended && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[var(--primary)] via-indigo-500 to-emerald-500"
+                  />
+                )}
+
+                <div className="space-y-5">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-lg font-bold text-slate-900">{plan.display_name}</h2>
+                        {isRecommended && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 whitespace-nowrap">
+                            <Sparkles className="h-3 w-3 shrink-0" />
+                            <span>{t("الأكثر شيوعًا", "Most Popular")}</span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs font-mono text-slate-400 uppercase">
+                        <bdi dir="ltr">{plan.code}</bdi>
+                      </p>
                       {plan.description && (
-                        <p className="text-xs text-slate-500 mt-1.5">{plan.description}</p>
+                        <p className="text-xs text-slate-500 leading-relaxed pt-0.5">
+                          {plan.description}
+                        </p>
                       )}
                     </div>
                     <StatusBadge
@@ -467,57 +533,68 @@ export default function PlansPage() {
                     />
                   </div>
 
-                  <div className="py-3 border-y border-slate-100 space-y-1">
-                    <div className="flex items-baseline gap-1.5" dir="ltr">
-                      <span className="text-2xl font-bold text-[var(--primary)] tabular-nums">
+                  <div
+                    className={`rounded-xl border px-4 py-3.5 space-y-2 ${
+                      isRecommended
+                        ? "border-blue-100 bg-blue-50/50"
+                        : "border-slate-100 bg-slate-50/70"
+                    }`}
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="ltr-nums text-2xl font-extrabold text-[var(--primary)]">
                         {monthlyFormatted}
                       </span>
-                      <span className="text-xs font-semibold text-slate-500">/ mo</span>
+                      <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">
+                        {t("/ شهريًا", "/ mo")}
+                      </span>
                     </div>
-                    <div className="text-xs text-slate-500 font-mono" dir="ltr">
-                      {yearlyFormatted} / yr
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500 border-t border-slate-200/70 pt-2">
+                      <span>{t("الاشتراك السنوي", "Annual billing")}</span>
+                      <span className="ltr-nums font-mono font-semibold text-slate-700">
+                        {yearlyFormatted} {t("/ سنة", "/ yr")}
+                      </span>
                     </div>
                   </div>
 
                   {/* Operational Quotas */}
-                  <div className="space-y-2 text-xs">
+                  <div className="space-y-2.5 text-xs">
                     <div className="font-bold text-slate-500 uppercase tracking-wider">
                       {t("الحدود التشغيلية", "Operational Quotas")}
                     </div>
-                    <ul className="space-y-2 text-sm text-slate-700">
-                      <li className="flex items-center justify-between gap-2">
+                    <ul className="divide-y divide-slate-100 text-sm text-slate-700">
+                      <li className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
                         <span className="inline-flex items-center gap-2 text-slate-600">
-                          <Users className="w-4 h-4 text-emerald-600" />
+                          <Users className="w-4 h-4 text-emerald-600 shrink-0" />
                           {t("الموظفون", "Team Users")}
                         </span>
-                        <strong className="font-mono text-slate-900">
+                        <strong className="font-mono text-slate-900 tabular-nums">
                           {formatLimit(plan.limits.max_users)}
                         </strong>
                       </li>
-                      <li className="flex items-center justify-between gap-2">
+                      <li className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
                         <span className="inline-flex items-center gap-2 text-slate-600">
-                          <TrendingUp className="w-4 h-4 text-blue-600" />
+                          <TrendingUp className="w-4 h-4 text-blue-600 shrink-0" />
                           {t("العملاء المحتملون / شهر", "Leads / Month")}
                         </span>
-                        <strong className="font-mono text-slate-900">
+                        <strong className="font-mono text-slate-900 tabular-nums">
                           {formatLimit(plan.limits.max_leads_per_month)}
                         </strong>
                       </li>
-                      <li className="flex items-center justify-between gap-2">
+                      <li className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
                         <span className="inline-flex items-center gap-2 text-slate-600">
-                          <Building2 className="w-4 h-4 text-violet-600" />
+                          <Building2 className="w-4 h-4 text-violet-600 shrink-0" />
                           {t("سجل العملاء", "Customers")}
                         </span>
-                        <strong className="font-mono text-slate-900">
+                        <strong className="font-mono text-slate-900 tabular-nums">
                           {formatLimit(plan.limits.max_customers)}
                         </strong>
                       </li>
-                      <li className="flex items-center justify-between gap-2">
+                      <li className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
                         <span className="inline-flex items-center gap-2 text-slate-600">
-                          <Package className="w-4 h-4 text-amber-600" />
+                          <Package className="w-4 h-4 text-amber-600 shrink-0" />
                           {t("بنود الكتالوج", "Catalog Products")}
                         </span>
-                        <strong className="font-mono text-slate-900">
+                        <strong className="font-mono text-slate-900 tabular-nums">
                           {formatLimit(plan.limits.max_products)}
                         </strong>
                       </li>
@@ -525,11 +602,11 @@ export default function PlansPage() {
                   </div>
 
                   {/* Feature Flags */}
-                  <div className="space-y-2 pt-2 border-t border-slate-100">
+                  <div className="space-y-2.5 pt-4 border-t border-slate-100">
                     <div className="font-bold text-xs text-slate-500 uppercase tracking-wider">
                       {t("المزايا المضمّنة", "Included Features")}
                     </div>
-                    <div className="grid grid-cols-1 gap-1.5 text-xs">
+                    <div className="grid grid-cols-1 gap-2 text-xs">
                       {Object.entries(FEATURE_LABELS).map(([key, labels]) => {
                         const enabled = plan.features?.[key] !== false;
                         return (
@@ -552,11 +629,11 @@ export default function PlansPage() {
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100">
+                <div className="pt-4 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={() => openEdit(plan)}
-                    className="btn-outline w-full justify-center"
+                    className={`${isRecommended ? "btn-primary" : "btn-outline"} w-full justify-center`}
                   >
                     <Edit3 className="w-4 h-4" />
                     <span>{t("تعديل التسعير والمزايا والحدود", "Edit Pricing, Limits & Features")}</span>
