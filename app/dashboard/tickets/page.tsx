@@ -16,7 +16,7 @@ import {
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { providerGet, type ApiError } from "@/lib/provider-api";
-import { enumLabel } from "@/lib/format";
+import { enumLabel, formatDateTime, formatNumber } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -128,37 +128,37 @@ function ProviderSupportTicketsContent() {
       />
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-stretch gap-4">
         <StatCard
           label={t("تذاكر مفتوحة جديدة", "Open Tickets")}
-          value={summary.open}
+          value={formatNumber(summary.open, locale, { isolate: false })}
           tone="primary"
           icon={<Inbox className="w-5 h-5" />}
         />
         <StatCard
           label={t("قيد المعالجة", "In Progress")}
-          value={summary.in_progress}
+          value={formatNumber(summary.in_progress, locale, { isolate: false })}
           tone="blue"
           icon={<Clock className="w-5 h-5" />}
         />
         <StatCard
           label={t("بانتظار رد العميل", "Waiting Customer")}
-          value={summary.waiting_customer}
+          value={formatNumber(summary.waiting_customer, locale, { isolate: false })}
           tone="amber"
           icon={<CheckCircle2 className="w-5 h-5" />}
         />
         <StatCard
           label={t("تذاكر عاجلة", "Urgent Priority")}
-          value={summary.urgent}
+          value={formatNumber(summary.urgent, locale, { isolate: false })}
           tone="rose"
           icon={<AlertTriangle className="w-5 h-5" />}
         />
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 items-center gap-3">
         <div className="relative lg:col-span-2">
-          <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
+          <Search className="pointer-events-none w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
           <input
             type="text"
             value={search}
@@ -168,7 +168,12 @@ function ProviderSupportTicketsContent() {
           />
         </div>
 
-        <select value={tenantFilter} onChange={(e) => setTenantFilter(e.target.value)} className="input">
+        <select
+          aria-label={t("تصفية حسب الشركة", "Filter by company")}
+          value={tenantFilter}
+          onChange={(e) => setTenantFilter(e.target.value)}
+          className="input"
+        >
           <option value="">{t("جميع الشركات", "All Companies")}</option>
           {companies.map((c) => (
             <option key={c.id} value={c.id}>
@@ -177,7 +182,12 @@ function ProviderSupportTicketsContent() {
           ))}
         </select>
 
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="input">
+        <select
+          aria-label={t("تصفية حسب الحالة", "Filter by status")}
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="input"
+        >
           <option value="">{t("جميع الحالات", "All Statuses")}</option>
           {(["OPEN", "IN_PROGRESS", "WAITING_CUSTOMER", "RESOLVED", "CLOSED"] as const).map((code) => (
             <option key={code} value={code}>
@@ -187,7 +197,12 @@ function ProviderSupportTicketsContent() {
         </select>
 
         <div className="flex gap-2">
-          <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="input flex-1">
+          <select
+            aria-label={t("تصفية حسب الأولوية", "Filter by priority")}
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="input flex-1"
+          >
             <option value="">{t("الأولوية", "Priority")}</option>
             {(["URGENT", "HIGH", "MEDIUM", "LOW"] as const).map((code) => (
               <option key={code} value={code}>
@@ -195,7 +210,12 @@ function ProviderSupportTicketsContent() {
               </option>
             ))}
           </select>
-          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="input flex-1">
+          <select
+            aria-label={t("تصفية حسب التصنيف", "Filter by category")}
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="input flex-1"
+          >
             <option value="">{t("التصنيف", "Category")}</option>
             {(["TECHNICAL", "BILLING", "FEATURE_REQUEST", "ACCESS_ROLES", "OTHER"] as const).map((code) => (
               <option key={code} value={code}>
@@ -207,7 +227,7 @@ function ProviderSupportTicketsContent() {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
         {items.length === 0 && !loading ? (
           <EmptyState
             isSearch={Boolean(search || tenantFilter || statusFilter || priorityFilter || categoryFilter)}
@@ -220,31 +240,43 @@ function ProviderSupportTicketsContent() {
             <table className="w-full text-sm text-start">
               <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-100">
                 <tr>
-                  <th className="px-5 py-3.5 text-start">{t("رقم التذكرة", "Ticket #")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الموضوع والعميل", "Subject & Company")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("التصنيف", "Category")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الأولوية", "Priority")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الحالة", "Status")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("آخر تحديث", "Updated")}</th>
-                  <th className="px-5 py-3.5 text-end">{t("متابعة", "Open")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("رقم التذكرة", "Ticket #")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الموضوع والعميل", "Subject & Company")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("التصنيف", "Category")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الأولوية", "Priority")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الحالة", "Status")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("آخر تحديث", "Updated")}</th>
+                  <th className="px-5 py-3.5 text-end whitespace-nowrap">{t("متابعة", "Open")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {items.map((tk) => (
                   <tr key={tk.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-5 py-3.5 font-mono font-bold text-slate-900">{tk.ticket_number}</td>
-                    <td className="px-5 py-3.5">
-                      <div className="font-bold text-slate-900">{tk.subject}</div>
-                      <div className="text-xs text-slate-500">
-                        {tk.tenant_display_name} • {tk.requester_name}
-                      </div>
+                    <td className="px-5 py-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
+                      <bdi dir="ltr">{tk.ticket_number}</bdi>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                      <div className="font-bold text-slate-900">{tk.subject}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                        <span>{tk.tenant_display_name}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{tk.requester_name}</span>
+                        {tk.requester_email && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono text-slate-400">
+                              <bdi dir="ltr">{tk.requester_email}</bdi>
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5 whitespace-nowrap">
+                      <span className="inline-flex items-center rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
                         {enumLabel("ticket_category", tk.category, locale)}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
                       <StatusBadge
                         variant={
                           tk.priority === "URGENT"
@@ -258,13 +290,15 @@ function ProviderSupportTicketsContent() {
                         label={enumLabel("ticket_priority", tk.priority, locale)}
                       />
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
                       <StatusBadge status={tk.status} dot />
                     </td>
-                    <td className="px-5 py-3.5 text-xs text-slate-500">
-                      {new Date(tk.updated_at).toLocaleString(ar ? "ar-SA" : "en-US")}
+                    <td className="px-5 py-3.5 text-xs text-slate-600 whitespace-nowrap">
+                      <span className="ltr-nums font-mono">
+                        {formatDateTime(tk.updated_at, locale)}
+                      </span>
                     </td>
-                    <td className="px-5 py-3.5 text-end">
+                    <td className="px-5 py-3.5 text-end whitespace-nowrap">
                       <Link
                         href={`/dashboard/tickets/${tk.id}`}
                         className="btn-outline btn-sm inline-flex items-center gap-1.5"

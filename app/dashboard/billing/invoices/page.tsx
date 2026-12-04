@@ -21,7 +21,9 @@ import { formatProviderError, providerGet, providerSend } from "@/lib/provider-a
 import {
   DEFAULT_SUPPORTED_CURRENCIES,
   enumLabel,
+  formatDate,
   formatMoney,
+  formatNumber,
   type ProviderCurrencySettings,
 } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -238,20 +240,68 @@ export default function ProviderInvoicesPage() {
   const summaryByCurrencyEntries = meta.summary_by_currency
     ? Object.values(meta.summary_by_currency)
     : [];
+  const collectedBuckets = summaryByCurrencyEntries.filter(
+    (entry) => Number.parseFloat(entry.collected_amount) > 0 || summaryByCurrencyEntries.length === 1,
+  );
+  const outstandingBuckets = summaryByCurrencyEntries.filter(
+    (entry) => Number.parseFloat(entry.outstanding_amount) > 0 || summaryByCurrencyEntries.length === 1,
+  );
+
   const collectedDisplay =
-    summaryByCurrencyEntries.length > 0
-      ? summaryByCurrencyEntries
-          .filter((entry) => Number.parseFloat(entry.collected_amount) > 0 || summaryByCurrencyEntries.length === 1)
-          .map((entry) => formatMoney(entry.collected_amount, entry.currency_code, locale))
-          .join(" · ") || formatMoney(0, defaultCurrency, locale)
-      : formatMoney(summary.collected_amount, defaultCurrency, locale);
+    collectedBuckets.length > 1 ? (
+      <div className="flex flex-col gap-1.5 pt-0.5">
+        {collectedBuckets.map((entry) => (
+          <span
+            key={entry.currency_code}
+            className="ltr-nums inline-flex w-fit max-w-full items-center rounded-lg border border-emerald-100 bg-emerald-50/75 px-2 py-0.5 text-sm font-extrabold text-slate-900 leading-snug"
+          >
+            {formatMoney(entry.collected_amount, entry.currency_code, locale)}
+          </span>
+        ))}
+      </div>
+    ) : collectedBuckets.length === 1 ? (
+      <span className="ltr-nums">
+        {formatMoney(collectedBuckets[0].collected_amount, collectedBuckets[0].currency_code, locale)}
+      </span>
+    ) : (
+      <span className="ltr-nums">
+        {formatMoney(
+          summaryByCurrencyEntries.length > 0 ? 0 : summary.collected_amount,
+          defaultCurrency,
+          locale,
+        )}
+      </span>
+    );
+
   const outstandingDisplay =
-    summaryByCurrencyEntries.length > 0
-      ? summaryByCurrencyEntries
-          .filter((entry) => Number.parseFloat(entry.outstanding_amount) > 0 || summaryByCurrencyEntries.length === 1)
-          .map((entry) => formatMoney(entry.outstanding_amount, entry.currency_code, locale))
-          .join(" · ") || formatMoney(0, defaultCurrency, locale)
-      : formatMoney(summary.outstanding_amount, defaultCurrency, locale);
+    outstandingBuckets.length > 1 ? (
+      <div className="flex flex-col gap-1.5 pt-0.5">
+        {outstandingBuckets.map((entry) => (
+          <span
+            key={entry.currency_code}
+            className="ltr-nums inline-flex w-fit max-w-full items-center rounded-lg border border-amber-100 bg-amber-50/75 px-2 py-0.5 text-sm font-extrabold text-slate-900 leading-snug"
+          >
+            {formatMoney(entry.outstanding_amount, entry.currency_code, locale)}
+          </span>
+        ))}
+      </div>
+    ) : outstandingBuckets.length === 1 ? (
+      <span className="ltr-nums">
+        {formatMoney(
+          outstandingBuckets[0].outstanding_amount,
+          outstandingBuckets[0].currency_code,
+          locale,
+        )}
+      </span>
+    ) : (
+      <span className="ltr-nums">
+        {formatMoney(
+          summaryByCurrencyEntries.length > 0 ? 0 : summary.outstanding_amount,
+          defaultCurrency,
+          locale,
+        )}
+      </span>
+    );
 
   return (
     <section className="space-y-6">
@@ -277,10 +327,10 @@ export default function ProviderInvoicesPage() {
       />
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-stretch gap-4">
         <StatCard
           label={t("إجمالي الفواتير", "Total Invoices")}
-          value={summary.total}
+          value={formatNumber(summary.total, locale, { isolate: false })}
           tone="primary"
           icon={<Receipt className="w-5 h-5" />}
         />
@@ -298,16 +348,16 @@ export default function ProviderInvoicesPage() {
         />
         <StatCard
           label={t("فواتير متأخرة السداد", "Overdue Invoices")}
-          value={summary.overdue_count}
+          value={formatNumber(summary.overdue_count, locale, { isolate: false })}
           tone="rose"
           icon={<AlertTriangle className="w-5 h-5" />}
         />
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col sm:flex-row gap-3">
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
+          <Search className="pointer-events-none w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
           <input
             type="text"
             value={search}
@@ -317,6 +367,7 @@ export default function ProviderInvoicesPage() {
           />
         </div>
         <select
+          aria-label={t("تصفية حسب حالة الفاتورة", "Filter by invoice status")}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="input sm:w-52"
@@ -331,7 +382,7 @@ export default function ProviderInvoicesPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
         {items.length === 0 && !loading ? (
           <EmptyState
             isSearch={Boolean(search || statusFilter)}
@@ -347,38 +398,53 @@ export default function ProviderInvoicesPage() {
             <table className="w-full text-sm text-start">
               <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-100">
                 <tr>
-                  <th className="px-5 py-3.5 text-start">{t("رقم الفاتورة", "Invoice #")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الشركة", "Company")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الباقة", "Plan")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الإجمالي / المتبقي", "Total / Due")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("تاريخ الاستحقاق", "Due Date")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الحالة", "Status")}</th>
-                  <th className="px-5 py-3.5 text-end">{t("عرض", "View")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("رقم الفاتورة", "Invoice #")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الشركة", "Company")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الباقة", "Plan")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الإجمالي / المتبقي", "Total / Due")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("تاريخ الاستحقاق", "Due Date")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الحالة", "Status")}</th>
+                  <th className="px-5 py-3.5 text-end whitespace-nowrap">{t("عرض", "View")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {items.map((inv) => (
                   <tr key={inv.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-5 py-3.5 font-mono font-bold text-slate-900">{inv.invoice_number}</td>
+                    <td className="px-5 py-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
+                      <bdi dir="ltr">{inv.invoice_number}</bdi>
+                    </td>
                     <td className="px-5 py-3.5">
                       <div className="font-semibold text-slate-900">{inv.tenant_display_name}</div>
-                      <div className="text-xs text-slate-500 font-mono">{inv.tenant_slug}</div>
+                      {inv.tenant_slug && (
+                        <div className="text-xs text-slate-500 font-mono">
+                          <bdi dir="ltr">{inv.tenant_slug}</bdi>
+                        </div>
+                      )}
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="font-medium text-slate-800">{inv.plan_name ?? t("مخصص", "Custom")}</div>
                       <div className="text-xs text-slate-500">{enumLabel("billing_cycle", inv.billing_cycle, locale)}</div>
                     </td>
-                    <td className="px-5 py-3.5 font-mono" dir="ltr">
-                      <div className="font-bold text-slate-900">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
+                      <div className="ltr-nums font-mono font-bold text-slate-900 w-fit">
                         {formatMoney(inv.total_amount, inv.currency_code, locale)}
                       </div>
                       {Number.parseFloat(inv.balance_due) > 0 && (
-                        <div className="text-xs text-amber-700">
-                          {t("المتبقي:", "Due:")} {formatMoney(inv.balance_due, inv.currency_code, locale)}
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-amber-700">
+                          <span className="font-medium">{t("المتبقي:", "Due:")}</span>
+                          <span className="ltr-nums font-mono font-semibold">
+                            {formatMoney(inv.balance_due, inv.currency_code, locale)}
+                          </span>
                         </div>
                       )}
                     </td>
-                    <td className="px-5 py-3.5 text-slate-600">{inv.due_date ?? "—"}</td>
+                    <td className="px-5 py-3.5 text-xs text-slate-600 whitespace-nowrap">
+                      {inv.due_date ? (
+                        <span className="ltr-nums font-mono">{formatDate(inv.due_date, locale)}</span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td className="px-5 py-3.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <StatusBadge status={inv.status} dot />
@@ -387,7 +453,7 @@ export default function ProviderInvoicesPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 text-end">
+                    <td className="px-5 py-3.5 text-end whitespace-nowrap">
                       <Link
                         href={`/dashboard/billing/invoices/${inv.id}`}
                         className="btn-outline btn-sm inline-flex items-center gap-1.5"
@@ -463,9 +529,9 @@ export default function ProviderInvoicesPage() {
                 value={billingCycle}
                 onChange={(e) => setBillingCycle(e.target.value as "MONTHLY" | "YEARLY" | "CUSTOM")}
               >
-                <option value="MONTHLY">MONTHLY</option>
-                <option value="YEARLY">YEARLY</option>
-                <option value="CUSTOM">CUSTOM</option>
+                <option value="MONTHLY">{enumLabel("billing_cycle", "MONTHLY", locale)}</option>
+                <option value="YEARLY">{enumLabel("billing_cycle", "YEARLY", locale)}</option>
+                <option value="CUSTOM">{enumLabel("billing_cycle", "CUSTOM", locale)}</option>
               </select>
             </FormField>
             <FormField label={t("العملة", "Currency")} htmlFor="di-curr">

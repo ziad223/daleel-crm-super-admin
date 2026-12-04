@@ -21,7 +21,10 @@ import { CapabilityAction } from "@/components/auth/CapabilityGuard";
 import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
 import {
   DEFAULT_SUPPORTED_CURRENCIES,
+  enumLabel,
+  formatDate,
   formatMoney,
+  formatNumber,
   type ProviderCurrencySettings,
 } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -359,19 +362,56 @@ export default function ProviderQuotationsPage() {
   const summaryByCurrencyEntries = meta.summary_by_currency
     ? Object.values(meta.summary_by_currency)
     : [];
+  const activePipelineBuckets = summaryByCurrencyEntries.filter(
+    (entry) =>
+      Number.parseFloat(entry.active_pipeline_amount) > 0 || summaryByCurrencyEntries.length === 1,
+  );
   const activePipelineDisplay =
-    summaryByCurrencyEntries.length > 0
-      ? summaryByCurrencyEntries
-          .filter((entry) => Number.parseFloat(entry.active_pipeline_amount) > 0 || summaryByCurrencyEntries.length === 1)
-          .map((entry) => formatMoney(entry.active_pipeline_amount, entry.currency_code, locale))
-          .join(" · ") || formatMoney(0, defaultCurrency, locale)
-      : formatMoney(summary.active_pipeline_amount, defaultCurrency, locale);
+    activePipelineBuckets.length > 1 ? (
+      <div className="flex flex-col gap-1.5 pt-0.5">
+        {activePipelineBuckets.map((entry) => (
+          <span
+            key={entry.currency_code}
+            className="ltr-nums inline-flex w-fit max-w-full items-center rounded-lg border border-amber-100 bg-amber-50/75 px-2 py-0.5 text-sm font-extrabold text-slate-900 leading-snug"
+          >
+            {formatMoney(entry.active_pipeline_amount, entry.currency_code, locale)}
+          </span>
+        ))}
+      </div>
+    ) : activePipelineBuckets.length === 1 ? (
+      <span className="ltr-nums">
+        {formatMoney(
+          activePipelineBuckets[0].active_pipeline_amount,
+          activePipelineBuckets[0].currency_code,
+          locale,
+        )}
+      </span>
+    ) : (
+      <span className="ltr-nums">
+        {formatMoney(
+          summaryByCurrencyEntries.length > 0 ? 0 : summary.active_pipeline_amount,
+          defaultCurrency,
+          locale,
+        )}
+      </span>
+    );
 
   return (
     <section className="space-y-6">
       <PageHeader
         icon={<FileText className="w-5 h-5" />}
-        title={t("عروض أسعار اشتراكات الشركات (B2B)", "Provider B2B Commercial Quotations")}
+        title={
+          ar ? (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <span>عروض أسعار اشتراكات الشركات</span>
+              <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-500">
+                <bdi dir="ltr">B2B</bdi>
+              </span>
+            </span>
+          ) : (
+            "Provider B2B Commercial Quotations"
+          )
+        }
         subtitle={t(
           "إصدار عروض أسعار رسمية مخصصة للشركات والعملاء المحتملين مع تحديد الباقة والمزايا والحدود والتحويل الفوري إلى فاتورة وتفعيل الاشتراك.",
           "Build custom B2B SaaS offers for companies and prospects with tailored plan entitlements, line items, and one-click invoice conversion.",
@@ -391,22 +431,22 @@ export default function ProviderQuotationsPage() {
       />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-stretch gap-4">
         <StatCard
           label={t("إجمالي العروض", "Total Quotations")}
-          value={summary.total}
+          value={formatNumber(summary.total, locale, { isolate: false })}
           tone="primary"
           icon={<FileText className="w-5 h-5" />}
         />
         <StatCard
           label={t("عروض مرسلة / قيد المراجعة", "Sent & Active")}
-          value={summary.sent + summary.accepted}
+          value={formatNumber(summary.sent + summary.accepted, locale, { isolate: false })}
           tone="blue"
           icon={<Send className="w-5 h-5" />}
         />
         <StatCard
           label={t("محولة إلى فواتير", "Converted to Invoices")}
-          value={summary.converted}
+          value={formatNumber(summary.converted, locale, { isolate: false })}
           tone="emerald"
           icon={<FileCheck2 className="w-5 h-5" />}
         />
@@ -421,7 +461,7 @@ export default function ProviderQuotationsPage() {
       {/* Filter Bar */}
       <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
+          <Search className="pointer-events-none w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
           <input
             type="text"
             value={search}
@@ -431,22 +471,22 @@ export default function ProviderQuotationsPage() {
           />
         </div>
         <select
+          aria-label={t("تصفية حسب حالة العرض", "Filter by quotation status")}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="input sm:w-52"
         >
           <option value="">{t("جميع الحالات", "All Statuses")}</option>
-          <option value="DRAFT">{t("مسودة", "Draft")}</option>
-          <option value="SENT">{t("مرسل", "Sent")}</option>
-          <option value="ACCEPTED">{t("مقبول", "Accepted")}</option>
-          <option value="CONVERTED">{t("محوّل لفاتورة", "Converted")}</option>
-          <option value="REJECTED">{t("مرفوض", "Rejected")}</option>
-          <option value="EXPIRED">{t("منتهي", "Expired")}</option>
+          {(["DRAFT", "SENT", "ACCEPTED", "CONVERTED", "REJECTED", "EXPIRED"] as const).map((code) => (
+            <option key={code} value={code}>
+              {enumLabel("billing_status", code, locale)}
+            </option>
+          ))}
         </select>
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
         {items.length === 0 && !loading ? (
           <EmptyState
             isSearch={Boolean(search || statusFilter)}
@@ -468,44 +508,58 @@ export default function ProviderQuotationsPage() {
             <table className="w-full text-sm text-start">
               <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-100">
                 <tr>
-                  <th className="px-5 py-3.5 text-start">{t("رقم العرض", "Quote #")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الشركة / العميل", "Company / Prospect")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الباقة والدورة", "Plan & Cycle")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الإجمالي", "Total")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الصلاحية", "Valid Until")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("الحالة", "Status")}</th>
-                  <th className="px-5 py-3.5 text-end">{t("عرض", "View")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("رقم العرض", "Quote #")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الشركة / العميل", "Company / Prospect")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الباقة والدورة", "Plan & Cycle")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الإجمالي", "Total")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الصلاحية", "Valid Until")}</th>
+                  <th className="px-5 py-3.5 text-start whitespace-nowrap">{t("الحالة", "Status")}</th>
+                  <th className="px-5 py-3.5 text-end whitespace-nowrap">{t("عرض", "View")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {items.map((q) => (
                   <tr key={q.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-5 py-3.5 font-mono font-bold text-slate-900">{q.quote_number}</td>
+                    <td className="px-5 py-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
+                      <bdi dir="ltr">{q.quote_number}</bdi>
+                    </td>
                     <td className="px-5 py-3.5">
                       <div className="font-semibold text-slate-900">
                         {q.tenant_display_name || q.prospect_company_name}
                       </div>
                       {q.prospect_email && (
-                        <div className="text-xs text-slate-500">{q.prospect_email}</div>
+                        <div className="text-xs text-slate-500 font-mono">
+                          <bdi dir="ltr">{q.prospect_email}</bdi>
+                        </div>
                       )}
                     </td>
                     <td className="px-5 py-3.5">
-                      <div className="font-medium text-slate-800">{q.plan_name ?? "Custom"}</div>
+                      <div className="font-medium text-slate-800">
+                        {q.plan_name ?? t("مخصص", "Custom")}
+                      </div>
                       <div className="text-xs text-slate-500">
-                        {q.billing_cycle}
-                        {q.duration_days ? ` (${q.duration_days}d)` : ""}
+                        {enumLabel("billing_cycle", q.billing_cycle, locale)}
+                        {q.duration_days
+                          ? ` · ${formatNumber(q.duration_days, locale, { isolate: false })} ${t("يوم", "d")}`
+                          : ""}
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 font-mono font-bold text-slate-900" dir="ltr">
-                      {formatMoney(q.total_amount, q.currency_code, locale)}
+                    <td className="px-5 py-3.5 whitespace-nowrap">
+                      <span className="ltr-nums font-mono font-bold text-slate-900">
+                        {formatMoney(q.total_amount, q.currency_code, locale)}
+                      </span>
                     </td>
-                    <td className="px-5 py-3.5 text-slate-600">
-                      {q.valid_until ?? "—"}
+                    <td className="px-5 py-3.5 text-xs text-slate-600 whitespace-nowrap">
+                      {q.valid_until ? (
+                        <span className="ltr-nums font-mono">{formatDate(q.valid_until, locale)}</span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="px-5 py-3.5">
                       <StatusBadge status={q.status} dot />
                     </td>
-                    <td className="px-5 py-3.5 text-end">
+                    <td className="px-5 py-3.5 text-end whitespace-nowrap">
                       <Link
                         href={`/dashboard/billing/quotations/${q.id}`}
                         className="btn-outline btn-sm inline-flex items-center gap-1.5"
@@ -814,7 +868,7 @@ export default function ProviderQuotationsPage() {
             </FormField>
             <div className="rounded-xl bg-slate-900 text-white p-3 text-end">
               <div className="text-[11px] text-slate-300">{t("الإجمالي شامل الضريبة", "Grand Total")}</div>
-              <div className="text-lg font-bold font-mono" dir="ltr">
+              <div className="ltr-nums text-lg font-bold font-mono">
                 {formatMoney(totals.grand, currencyCode, locale)}
               </div>
             </div>
@@ -837,8 +891,8 @@ export default function ProviderQuotationsPage() {
                 value={quoteStatus}
                 onChange={(e) => setQuoteStatus(e.target.value as "DRAFT" | "SENT")}
               >
-                <option value="SENT">{t("مرسل (SENT)", "Sent")}</option>
-                <option value="DRAFT">{t("مسودة (DRAFT)", "Draft")}</option>
+                <option value="SENT">{enumLabel("billing_status", "SENT", locale)}</option>
+                <option value="DRAFT">{enumLabel("billing_status", "DRAFT", locale)}</option>
               </select>
             </div>
             <div className="flex items-center gap-2">

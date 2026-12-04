@@ -23,9 +23,10 @@ import {
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { formatProviderError, providerGet, providerSend } from "@/lib/provider-api";
-import { enumLabel } from "@/lib/format";
+import { enumLabel, formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { cn } from "@/lib/utils";
 import { useProviderAuthz } from "@/components/auth/ProviderAuthorizationProvider";
@@ -94,16 +95,6 @@ type DemoCredentials = {
   admin_email: string;
   admin_password: string;
   duration_days: number;
-};
-
-const STATUS_BADGES: Record<InquiryStatus, string> = {
-  NEW: "bg-blue-50 text-blue-700 border-blue-200",
-  CONTACTED: "bg-amber-50 text-amber-700 border-amber-200",
-  QUALIFIED: "bg-violet-50 text-violet-700 border-violet-200",
-  DEMO_CREATED: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  QUOTED: "bg-teal-50 text-teal-700 border-teal-200",
-  CLOSED: "bg-slate-100 text-slate-700 border-slate-200",
-  SPAM: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
 const TYPE_LABELS: Record<InquiryType, { ar: string; en: string }> = {
@@ -344,29 +335,33 @@ export default function MarketingInquiriesPage() {
       />
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 items-stretch">
         <StatCard
           label={isAr ? "طلبات جديدة" : "New Inquiries"}
-          value={summary.new}
+          value={formatNumber(summary.new, locale, { isolate: false })}
           tone="blue"
           icon={<Inbox className="h-5 w-5" />}
-          subtitle={isAr ? `الإجمالي: ${summary.total}` : `Total: ${summary.total}`}
+          subtitle={
+            isAr
+              ? `الإجمالي: ${formatNumber(summary.total, locale, { isolate: false })}`
+              : `Total: ${formatNumber(summary.total, locale, { isolate: false })}`
+          }
         />
         <StatCard
           label={isAr ? "تم التواصل" : "Contacted"}
-          value={summary.contacted}
+          value={formatNumber(summary.contacted, locale, { isolate: false })}
           tone="amber"
           icon={<PhoneCall className="h-5 w-5" />}
         />
         <StatCard
           label={isAr ? "عملاء مؤهلون" : "Qualified"}
-          value={summary.qualified}
+          value={formatNumber(summary.qualified, locale, { isolate: false })}
           tone="violet"
           icon={<Sparkles className="h-5 w-5" />}
         />
         <StatCard
           label={isAr ? "محوّلة (ديمو / عرض سعر)" : "Converted"}
-          value={summary.converted}
+          value={formatNumber(summary.converted, locale, { isolate: false })}
           tone="emerald"
           icon={<CheckCircle2 className="h-5 w-5" />}
         />
@@ -386,6 +381,7 @@ export default function MarketingInquiriesPage() {
         </div>
 
         <select
+          aria-label={isAr ? "تصفية حسب الحالة" : "Filter by status"}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="input md:w-48"
@@ -399,6 +395,7 @@ export default function MarketingInquiriesPage() {
         </select>
 
         <select
+          aria-label={isAr ? "تصفية حسب النوع" : "Filter by type"}
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
           className="input md:w-48"
@@ -450,35 +447,49 @@ export default function MarketingInquiriesPage() {
                 {inquiries.map((inq) => (
                   <tr key={inq.id}>
                     <td className="font-mono text-xs font-bold text-slate-900 whitespace-nowrap">
-                      {inq.inquiry_number}
+                      <bdi dir="ltr">{inq.inquiry_number}</bdi>
                     </td>
                     <td className="whitespace-nowrap">
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold border",
-                          inq.inquiry_type === "DEMO_REQUEST"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : "bg-slate-100 text-slate-700 border-slate-200",
-                        )}
-                      >
-                        {enumLabel("inquiry_type", inq.inquiry_type, locale)}
-                      </span>
+                      <StatusBadge
+                        variant={inq.inquiry_type === "DEMO_REQUEST" ? "success" : "neutral"}
+                        label={enumLabel("inquiry_type", inq.inquiry_type, locale)}
+                      />
                     </td>
                     <td>
                       <div className="font-semibold text-slate-900 text-sm">{inq.full_name}</div>
-                      <div className="text-xs text-slate-500">
-                        {inq.company_name ? `${inq.company_name} · ` : ""}
-                        <span dir="ltr">{inq.email}</span>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                        {inq.company_name && (
+                          <>
+                            <span>{inq.company_name}</span>
+                            <span aria-hidden="true">·</span>
+                          </>
+                        )}
+                        <span className="font-mono">
+                          <bdi dir="ltr">{inq.email}</bdi>
+                        </span>
                       </div>
                     </td>
                     <td className="text-xs text-slate-600 whitespace-nowrap">
-                      {inq.interested_plan_code || "—"}
-                      {inq.company_size ? <span className="text-slate-400"> · {inq.company_size}</span> : null}
+                      {inq.interested_plan_code ? (
+                        <bdi dir="ltr" className="font-mono uppercase font-semibold text-slate-700">
+                          {inq.interested_plan_code}
+                        </bdi>
+                      ) : (
+                        "—"
+                      )}
+                      {inq.company_size ? (
+                        <span className="text-slate-400">
+                          {" · "}
+                          <bdi dir="ltr">{inq.company_size}</bdi>
+                        </span>
+                      ) : null}
                     </td>
                     <td className="whitespace-nowrap">
-                      <span className={cn("inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold", STATUS_BADGES[inq.status])}>
-                        {enumLabel("inquiry_status", inq.status, locale)}
-                      </span>
+                      <StatusBadge
+                        status={inq.status}
+                        label={enumLabel("inquiry_status", inq.status, locale)}
+                        dot
+                      />
                     </td>
                     <td className="whitespace-nowrap">
                       <div className="flex flex-wrap gap-1.5">
@@ -487,8 +498,16 @@ export default function MarketingInquiriesPage() {
                             href={`/dashboard/companies/${inq.converted_tenant_id}`}
                             className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
                           >
-                            <Rocket className="h-3 w-3" />
-                            {inq.converted_tenant_slug || (isAr ? "شركة ديمو" : "Demo")}
+                            <Rocket className="h-3 w-3 shrink-0" />
+                            {inq.converted_tenant_slug ? (
+                              <bdi dir="ltr" className="font-mono">
+                                {inq.converted_tenant_slug}
+                              </bdi>
+                            ) : isAr ? (
+                              "شركة ديمو"
+                            ) : (
+                              "Demo"
+                            )}
                           </Link>
                         )}
                         {inq.converted_quotation_id && (
@@ -496,8 +515,16 @@ export default function MarketingInquiriesPage() {
                             href={`/dashboard/billing/quotations/${inq.converted_quotation_id}`}
                             className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 border border-blue-200 hover:bg-blue-100"
                           >
-                            <FileText className="h-3 w-3" />
-                            {inq.converted_quote_number || (isAr ? "عرض سعر" : "Quote")}
+                            <FileText className="h-3 w-3 shrink-0" />
+                            {inq.converted_quote_number ? (
+                              <bdi dir="ltr" className="font-mono">
+                                {inq.converted_quote_number}
+                              </bdi>
+                            ) : isAr ? (
+                              "عرض سعر"
+                            ) : (
+                              "Quote"
+                            )}
                           </Link>
                         )}
                         {!inq.converted_tenant_id && !inq.converted_quotation_id && (
@@ -505,8 +532,10 @@ export default function MarketingInquiriesPage() {
                         )}
                       </div>
                     </td>
-                    <td className="text-xs text-slate-500 whitespace-nowrap tabular-nums">
-                      {new Date(inq.created_at).toLocaleDateString(isAr ? "ar-EG" : "en-US")}
+                    <td className="text-xs text-slate-600 whitespace-nowrap">
+                      <span className="ltr-nums font-mono">
+                        {formatDate(inq.created_at, locale)}
+                      </span>
                     </td>
                     <td className="text-end whitespace-nowrap">
                       <button
@@ -532,15 +561,22 @@ export default function MarketingInquiriesPage() {
             {/* Modal Header */}
             <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-100 bg-white px-6 py-4">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm font-bold text-slate-900">{selected.inquiry_number}</span>
-                  <span className={cn("inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", STATUS_BADGES[selected.status])}>
-                    {isAr ? STATUS_LABELS[selected.status]?.ar : STATUS_LABELS[selected.status]?.en}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-sm font-bold text-slate-900">
+                    <bdi dir="ltr">{selected.inquiry_number}</bdi>
                   </span>
+                  <StatusBadge
+                    status={selected.status}
+                    label={enumLabel("inquiry_status", selected.status, locale)}
+                    dot
+                  />
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {isAr ? TYPE_LABELS[selected.inquiry_type]?.ar : TYPE_LABELS[selected.inquiry_type]?.en} ·{" "}
-                  {selected.source_path || "/contact"}
+                <p className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <span>{enumLabel("inquiry_type", selected.inquiry_type, locale)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono">
+                    <bdi dir="ltr">{selected.source_path || "/contact"}</bdi>
+                  </span>
                 </p>
               </div>
               <button
@@ -562,15 +598,21 @@ export default function MarketingInquiriesPage() {
                 </div>
                 <div className="flex items-center gap-2 text-slate-700">
                   <Mail className="h-4 w-4 text-slate-400 shrink-0" />
-                  <span dir="ltr">{selected.email}</span>
+                  <span className="font-mono">
+                    <bdi dir="ltr">{selected.email}</bdi>
+                  </span>
                 </div>
                 <div className="flex items-center gap-2 text-slate-700">
                   <Phone className="h-4 w-4 text-slate-400 shrink-0" />
-                  <span dir="ltr">{selected.phone || "—"}</span>
+                  <span className="font-mono">
+                    <bdi dir="ltr">{selected.phone || "—"}</bdi>
+                  </span>
                 </div>
                 <div className="flex items-center gap-2 text-slate-700">
                   <Clock className="h-4 w-4 text-slate-400 shrink-0" />
-                  <span>{new Date(selected.created_at).toLocaleString(isAr ? "ar-EG" : "en-US")}</span>
+                  <span className="ltr-nums font-mono">
+                    {formatDateTime(selected.created_at, locale)}
+                  </span>
                 </div>
               </div>
 
