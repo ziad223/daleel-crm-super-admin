@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 import QRCode from "qrcode";
-import { Lock, Mail, KeyRound, Copy, Check, Download } from "lucide-react";
+import { Lock, Mail, KeyRound, Copy, Check, Download, Eye, EyeOff } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { formatBase32Secret } from "@/lib/provider-mfa-settings";
 import { FormField } from "@/components/ui/FormField";
@@ -70,6 +70,7 @@ export default function LoginPage() {
   const ar = locale === "ar";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState("");
   const [factorMode, setFactorMode] = useState<FactorInputMode>("totp");
   const [state, setState] = useState<LoginState>("CREDENTIALS");
@@ -86,6 +87,7 @@ export default function LoginPage() {
       setEnrollSecret("");
       setEnrollQr("");
       setPassword("");
+      setShowPassword(false);
       setCode("");
     };
   }, []);
@@ -191,33 +193,35 @@ export default function LoginPage() {
   return (
     <main
       dir={ar ? "rtl" : "ltr"}
-      className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] p-4"
+      className="relative min-h-screen flex items-center justify-center overflow-hidden bg-slate-50 bg-[radial-gradient(ellipse_at_top,_rgba(30,58,138,0.09),_transparent_58%),radial-gradient(ellipse_at_bottom_right,_rgba(5,150,105,0.06),_transparent_52%)] p-4 sm:p-6"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200/90 bg-white p-8 shadow-xl space-y-6 text-start">
-        <div className="space-y-2">
-          <div className="mb-1">
+      <div className="relative w-full max-w-md rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-xs p-7 sm:p-8 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/[0.03] space-y-6 text-start">
+        <div className="space-y-3 border-b border-slate-100 pb-5">
+          <div className="flex items-center justify-between gap-3">
             <NadheedLogo variant="login" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            {ar ? "دخول إدارة المنصة" : "Platform Administration"}
-          </h1>
-          <p className="text-sm text-slate-600">
-            {state === "MFA_ENROLLMENT_REQUIRED"
-              ? ar
-                ? "امسح رمز QR بتطبيق المصادقة الثنائية لإكمال الدخول الأول."
-                : "Scan the QR code with your authenticator app to complete first sign-in."
-              : state === "MFA_REQUIRED"
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
+              {ar ? "دخول إدارة المنصة" : "Platform Administration"}
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              {state === "MFA_ENROLLMENT_REQUIRED"
                 ? ar
-                  ? "أدخل رمز التحقق الثنائي أو أحد رموز الاسترداد للمتابعة."
-                  : "Enter your authenticator code or a backup recovery code."
-                : state === "RECOVERY_CODES"
+                  ? "امسح رمز QR بتطبيق المصادقة الثنائية لإكمال الدخول الأول."
+                  : "Scan the QR code with your authenticator app to complete first sign-in."
+                : state === "MFA_REQUIRED"
                   ? ar
-                    ? "احفظ رموز الاسترداد الاحتياطية قبل المتابعة."
-                    : "Save your backup recovery codes before continuing."
-                  : ar
-                    ? "سجّل الدخول بحساب مشرف المنصة المعتمد."
-                    : "Sign in with your authorized Super Admin credentials."}
-          </p>
+                    ? "أدخل رمز التحقق الثنائي أو أحد رموز الاسترداد للمتابعة."
+                    : "Enter your authenticator code or a backup recovery code."
+                  : state === "RECOVERY_CODES"
+                    ? ar
+                      ? "احفظ رموز الاسترداد الاحتياطية قبل المتابعة."
+                      : "Save your backup recovery codes before continuing."
+                    : ar
+                      ? "سجّل الدخول بحساب مشرف المنصة المعتمد."
+                      : "Sign in with your authorized Super Admin credentials."}
+            </p>
+          </div>
         </div>
 
         {error && (
@@ -285,10 +289,10 @@ export default function LoginPage() {
                   required
                 >
                   <div dir="ltr" className="relative">
-                    <Mail className="pointer-events-none absolute top-1/2 -translate-y-1/2 left-3.5 h-4 w-4 text-slate-400" />
+                    <Mail className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 h-4 w-4 text-slate-400" />
                     <input
                       id="super-login-email"
-                      className="input pl-10 pr-3.5"
+                      className="input ps-10 pe-3.5"
                       type="email"
                       required
                       autoComplete="username"
@@ -304,16 +308,33 @@ export default function LoginPage() {
                   required
                 >
                   <div dir="ltr" className="relative">
-                    <Lock className="pointer-events-none absolute top-1/2 -translate-y-1/2 left-3.5 h-4 w-4 text-slate-400" />
+                    <Lock className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 h-4 w-4 text-slate-400" />
                     <input
                       id="super-login-password"
-                      className="input pl-10 pr-3.5"
-                      type="password"
+                      className="input ps-10 pe-11"
+                      type={showPassword ? "text" : "password"}
                       required
                       autoComplete="current-password"
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={
+                        showPassword
+                          ? ar
+                            ? "إخفاء كلمة المرور"
+                            : "Hide password"
+                          : ar
+                            ? "إظهار كلمة المرور"
+                            : "Show password"
+                      }
+                      aria-pressed={showPassword}
+                      className="absolute top-1/2 -translate-y-1/2 end-2.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 transition-colors"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                   </div>
                 </FormField>
               </>
@@ -419,10 +440,10 @@ export default function LoginPage() {
                   required
                 >
                   <div dir="ltr" className="relative">
-                    <KeyRound className="pointer-events-none absolute top-1/2 -translate-y-1/2 left-3.5 h-4 w-4 text-slate-400" />
+                    <KeyRound className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 h-4 w-4 text-slate-400" />
                     <input
                       id="super-verify-code"
-                      className={`input font-mono pl-10 pr-3.5 ${
+                      className={`input font-mono ps-10 pe-3.5 ${
                         factorMode === "totp" ? "tracking-widest" : "text-xs"
                       }`}
                       inputMode={factorMode === "totp" ? "numeric" : "text"}

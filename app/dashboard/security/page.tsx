@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { formatDateTime } from "@/lib/format";
 import { providerGet, type ApiError } from "@/lib/provider-api";
 import {
   getProviderMfaAccountStatus,
@@ -45,10 +46,10 @@ type PolicyOption = {
 const POLICY_OPTIONS: PolicyOption[] = [
   {
     value: "disabled",
-    titleAr: "معطّلة — إيقاف (Disabled — Off)",
+    titleAr: "معطّلة — إيقاف",
     titleEn: "Disabled — Off",
     descPlatformAr:
-      "يتم تسجيل دخول المشرفين مباشرة بكلمة المرور دون طلب إعداد أو إدخال رمز TOTP، وتعمل إجراءات التحقق المعزز بكلمة المرور فقط.",
+      "يتم تسجيل دخول المشرفين مباشرة بكلمة المرور دون طلب إعداد أو إدخال رمز المصادقة، وتعمل إجراءات التحقق المعزز بكلمة المرور فقط.",
     descPlatformEn:
       "Super Admins sign in directly with email and password without MFA enrollment or TOTP prompts; step-up actions confirm password only.",
     descTenantAr:
@@ -59,7 +60,7 @@ const POLICY_OPTIONS: PolicyOption[] = [
   },
   {
     value: "optional",
-    titleAr: "اختيارية (Optional)",
+    titleAr: "اختيارية",
     titleEn: "Optional",
     descPlatformAr:
       "يُسجّل المشرفون غير المفعّلين دخولهم بشكل طبيعي مع إمكانية التفعيل الاختياري، بينما يُطالب المشرفون المفعّلون برمز المصادقة.",
@@ -73,10 +74,10 @@ const POLICY_OPTIONS: PolicyOption[] = [
   },
   {
     value: "required",
-    titleAr: "إلزامية (Required)",
+    titleAr: "إلزامية",
     titleEn: "Required",
     descPlatformAr:
-      "الوضع الصارم: يجب على جميع مشرفي المنصة إعداد تطبيق المصادقة وإدخال رمز TOTP عند الدخول وعند كل إجراء حساس.",
+      "الوضع الصارم: يجب على جميع مشرفي المنصة إعداد تطبيق المصادقة وإدخال رمز التحقق عند الدخول وعند كل إجراء حساس.",
     descPlatformEn:
       "Strict mode: every Super Admin must enroll an authenticator app and verify TOTP on sign-in and every privileged step-up action.",
     descTenantAr:
@@ -208,7 +209,18 @@ export default function SecurityPage() {
     <div className="space-y-6">
       <PageHeader
         icon={<Shield className="h-5 w-5" />}
-        title={ar ? "الأمان وسياسة المصادقة الثنائية (MFA)" : "Security & MFA Policy"}
+        title={
+          ar ? (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <span>الأمان وسياسة المصادقة الثنائية</span>
+              <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-500">
+                <bdi dir="ltr">MFA</bdi>
+              </span>
+            </span>
+          ) : (
+            "Security & MFA Policy"
+          )
+        }
         subtitle={
           ar
             ? "تحكم مركزي في تفعيل أو إيقاف المصادقة الثنائية لمشرفي المنصة والسياسة الافتراضية للشركات مع توثيق كامل في سجل التدقيق."
@@ -253,9 +265,17 @@ export default function SecurityPage() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 items-stretch">
             <StatCard
-              label={ar ? "سياسة MFA للمنصة (الفعّالة)" : "Effective Platform MFA"}
+              label={
+                ar ? (
+                  <>
+                    سياسة <bdi dir="ltr">MFA</bdi> للمنصة (الفعّالة)
+                  </>
+                ) : (
+                  "Effective Platform MFA"
+                )
+              }
               value={
                 settings ? policyLabel(settings.provider_mfa_policy, ar) : "—"
               }
@@ -276,20 +296,35 @@ export default function SecurityPage() {
               badge={
                 settings && (
                   <StatusBadge
+                    status={settings.provider_mfa_policy}
                     variant={policyVariant(settings.provider_mfa_policy)}
-                    label={settings.provider_mfa_policy.toUpperCase()}
                     dot
                   />
                 )
               }
               subtitle={
-                settings?.is_env_overridden
-                  ? ar
-                    ? "مُقيّدة حاليًا عبر متغير البيئة PROVIDER_MFA_POLICY"
-                    : "Overridden via PROVIDER_MFA_POLICY env variable"
-                  : ar
-                    ? "تُطبّق فورًا على تسجيل الدخول والتحقق المعزز"
-                    : "Applied immediately to login and step-up checks"
+                settings?.is_env_overridden ? (
+                  ar ? (
+                    <>
+                      مُقيّدة حاليًا عبر متغير البيئة{" "}
+                      <bdi dir="ltr" className="font-mono font-semibold text-slate-700">
+                        PROVIDER_MFA_POLICY
+                      </bdi>
+                    </>
+                  ) : (
+                    <>
+                      Overridden via{" "}
+                      <bdi dir="ltr" className="font-mono font-semibold text-slate-700">
+                        PROVIDER_MFA_POLICY
+                      </bdi>{" "}
+                      env variable
+                    </>
+                  )
+                ) : ar ? (
+                  "تُطبّق فورًا على تسجيل الدخول والتحقق المعزز"
+                ) : (
+                  "Applied immediately to login and step-up checks"
+                )
               }
             />
 
@@ -303,8 +338,8 @@ export default function SecurityPage() {
               badge={
                 settings && (
                   <StatusBadge
+                    status={settings.default_tenant_mfa_policy}
                     variant={policyVariant(settings.default_tenant_mfa_policy)}
-                    label={settings.default_tenant_mfa_policy.toUpperCase()}
                     dot
                   />
                 )
@@ -347,13 +382,22 @@ export default function SecurityPage() {
                 )
               }
               subtitle={
-                account?.step_up_requires_totp
-                  ? ar
-                    ? "يتطلب التحقق المعزز كلمة المرور + رمز TOTP"
-                    : "Step-up requires password + TOTP code"
-                  : ar
-                    ? "يتطلب التحقق المعزز كلمة المرور فقط حاليًا"
-                    : "Step-up currently requires password only"
+                account?.step_up_requires_totp ? (
+                  ar ? (
+                    <>
+                      يتطلب التحقق المعزز كلمة المرور + رمز{" "}
+                      <bdi dir="ltr" className="font-mono font-medium">
+                        TOTP
+                      </bdi>
+                    </>
+                  ) : (
+                    "Step-up requires password + TOTP code"
+                  )
+                ) : ar ? (
+                  "يتطلب التحقق المعزز كلمة المرور فقط حاليًا"
+                ) : (
+                  "Step-up currently requires password only"
+                )
               }
             />
           </div>
@@ -365,15 +409,29 @@ export default function SecurityPage() {
             >
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
               <div className="space-y-1 text-start">
-                <p className="font-bold">
-                  {ar
-                    ? `تجاوز الطوارئ عبر البيئة نشط (PROVIDER_MFA_POLICY=${settings.env_override})`
-                    : `Emergency Environment Override Active (PROVIDER_MFA_POLICY=${settings.env_override})`}
+                <p className="flex flex-wrap items-center gap-2 font-bold">
+                  <span>
+                    {ar
+                      ? "تجاوز الطوارئ عبر البيئة نشط"
+                      : "Emergency Environment Override Active"}
+                  </span>
+                  <span className="rounded-md border border-amber-300/80 bg-amber-100/80 px-2 py-0.5 text-xs font-mono text-amber-950">
+                    <bdi dir="ltr">PROVIDER_MFA_POLICY={settings.env_override}</bdi>
+                  </span>
                 </p>
-                <p className="text-xs text-amber-800">
-                  {ar
-                    ? "تُطبّق المنصة حاليًا القيمة المحددة في ملف البيئة للطوارئ. يمكنك تحديث القيمة المحفوظة في قاعدة البيانات أدناه، وستصبح فعّالة فور إزالة متغير الطوارئ."
-                    : "The platform is enforcing the environment variable override for emergency recovery. Saving below updates the database policy, which takes effect once PROVIDER_MFA_POLICY is cleared."}
+                <p className="text-xs text-amber-800 leading-relaxed">
+                  {ar ? (
+                    "تُطبّق المنصة حاليًا القيمة المحددة في ملف البيئة للطوارئ. يمكنك تحديث القيمة المحفوظة في قاعدة البيانات أدناه، وستصبح فعّالة فور إزالة متغير الطوارئ."
+                  ) : (
+                    <>
+                      The platform is enforcing the environment variable override for emergency
+                      recovery. Saving below updates the database policy, which takes effect once{" "}
+                      <bdi dir="ltr" className="font-mono font-semibold">
+                        PROVIDER_MFA_POLICY
+                      </bdi>{" "}
+                      is cleared.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -393,42 +451,57 @@ export default function SecurityPage() {
             </div>
 
             {/* Platform MFA Policy Card */}
-            <section className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4 text-start">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    {ar
-                      ? "1. سياسة المصادقة الثنائية لإدارة المنصة (Super Admin)"
-                      : "1. Platform Super Admin MFA Policy"}
+            <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4 text-start">
+                <div className="space-y-1">
+                  <h2 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-900">
+                    <span>
+                      {ar
+                        ? "1. سياسة المصادقة الثنائية لإدارة المنصة"
+                        : "1. Platform Super Admin MFA Policy"}
+                    </span>
+                    {ar && (
+                      <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                        <bdi dir="ltr">Super Admin MFA</bdi>
+                      </span>
+                    )}
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {ar
-                      ? "تتحكم في اشتراط تطبيق المصادقة (TOTP) عند دخول مشرفي المنصة وتنفيذ العمليات الحساسة."
-                      : "Controls whether authenticator TOTP is enforced during Super Admin sign-in and step-up confirmation."}
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    {ar ? (
+                      <>
+                        تتحكم في اشتراط تطبيق المصادقة{" "}
+                        <bdi dir="ltr" className="font-mono font-medium text-slate-600">
+                          TOTP
+                        </bdi>{" "}
+                        عند دخول مشرفي المنصة وتنفيذ العمليات الحساسة.
+                      </>
+                    ) : (
+                      "Controls whether authenticator TOTP is enforced during Super Admin sign-in and step-up confirmation."
+                    )}
                   </p>
                 </div>
                 <StatusBadge
+                  status={providerMode}
                   variant={policyVariant(providerMode)}
-                  label={policyLabel(providerMode, ar)}
                   dot
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3 items-stretch">
                 {POLICY_OPTIONS.map((opt) => {
                   const selected = providerMode === opt.value;
                   return (
                     <label
                       key={`provider-${opt.value}`}
-                      className={`relative flex cursor-pointer flex-col justify-between rounded-2xl border p-4 text-start transition-all ${
+                      className={`relative flex h-full flex-col justify-between rounded-2xl border p-4 sm:p-5 text-start transition-all ${
                         selected
-                          ? "border-[var(--primary)] bg-blue-50/40 ring-2 ring-[var(--primary)]/15"
-                          : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50"
-                      } ${!canManagePolicy ? "cursor-not-allowed opacity-70" : ""}`}
+                          ? "border-[var(--primary)] bg-blue-50/45 shadow-xs ring-2 ring-[var(--primary)]/20"
+                          : "border-slate-200/90 bg-white hover:border-slate-300 hover:bg-slate-50/70"
+                      } ${!canManagePolicy ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
                     >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5 min-w-0">
                             <input
                               type="radio"
                               name="provider_mfa_policy"
@@ -436,14 +509,21 @@ export default function SecurityPage() {
                               checked={selected}
                               disabled={!canManagePolicy || saving}
                               onChange={() => setProviderMode(opt.value)}
-                              className="h-4 w-4 accent-[var(--primary)]"
+                              className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
                             />
-                            <span className="text-sm font-bold text-slate-900">
-                              {ar ? opt.titleAr : opt.titleEn}
-                            </span>
+                            <div className="min-w-0 space-y-0.5">
+                              <span className="block text-sm font-bold text-slate-900 leading-snug">
+                                {ar ? opt.titleAr : opt.titleEn}
+                              </span>
+                              {ar && (
+                                <span className="block text-[11px] font-medium text-slate-400">
+                                  <bdi dir="ltr">{opt.titleEn}</bdi>
+                                </span>
+                              )}
+                            </div>
                           </div>
                           {selected && (
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
                           )}
                         </div>
                         <p className="text-xs leading-relaxed text-slate-600">
@@ -457,42 +537,49 @@ export default function SecurityPage() {
             </section>
 
             {/* Default Tenant MFA Policy Card */}
-            <section className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4 text-start">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    {ar
-                      ? "2. السياسة الافتراضية للشركات (Default Company MFA Policy)"
-                      : "2. Default Company Workspace MFA Policy"}
+            <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4 text-start">
+                <div className="space-y-1">
+                  <h2 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-900">
+                    <span>
+                      {ar
+                        ? "2. السياسة الافتراضية للشركات"
+                        : "2. Default Company Workspace MFA Policy"}
+                    </span>
+                    {ar && (
+                      <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                        <bdi dir="ltr">Default Company MFA Policy</bdi>
+                      </span>
+                    )}
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 leading-relaxed">
                     {ar
                       ? "تُطبّق فعلياً على تسجيل دخول موظفي الشركات وإعدادات المصادقة الثنائية لجميع الشركات التي لا تملك سياسة مخصصة."
                       : "Actively enforced during company staff sign-in and workspace 2FA settings for every company inheriting platform policy."}
                   </p>
                 </div>
                 <StatusBadge
+                  status={tenantMode}
                   variant={policyVariant(tenantMode)}
-                  label={policyLabel(tenantMode, ar)}
                   dot
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3 items-stretch">
                 {POLICY_OPTIONS.map((opt) => {
                   const selected = tenantMode === opt.value;
                   return (
                     <label
                       key={`tenant-${opt.value}`}
-                      className={`relative flex flex-col justify-between rounded-2xl border p-4 text-start transition-all ${
+                      className={`relative flex h-full flex-col justify-between rounded-2xl border p-4 sm:p-5 text-start transition-all ${
                         selected
-                          ? "border-[var(--primary)] bg-blue-50/40 ring-2 ring-[var(--primary)]/15"
-                          : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50"
+                          ? "border-[var(--primary)] bg-blue-50/45 shadow-xs ring-2 ring-[var(--primary)]/20"
+                          : "border-slate-200/90 bg-white hover:border-slate-300 hover:bg-slate-50/70"
                       } ${!canManagePolicy ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
                     >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5 min-w-0">
                             <input
                               type="radio"
                               name="default_tenant_mfa_policy"
@@ -500,14 +587,21 @@ export default function SecurityPage() {
                               checked={selected}
                               disabled={!canManagePolicy || saving}
                               onChange={() => setTenantMode(opt.value)}
-                              className="h-4 w-4 accent-[var(--primary)]"
+                              className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
                             />
-                            <span className="text-sm font-bold text-slate-900">
-                              {ar ? opt.titleAr : opt.titleEn}
-                            </span>
+                            <div className="min-w-0 space-y-0.5">
+                              <span className="block text-sm font-bold text-slate-900 leading-snug">
+                                {ar ? opt.titleAr : opt.titleEn}
+                              </span>
+                              {ar && (
+                                <span className="block text-[11px] font-medium text-slate-400">
+                                  <bdi dir="ltr">{opt.titleEn}</bdi>
+                                </span>
+                              )}
+                            </div>
                           </div>
                           {selected && (
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
                           )}
                         </div>
                         <p className="text-xs leading-relaxed text-slate-600">
@@ -521,13 +615,13 @@ export default function SecurityPage() {
             </section>
 
             {/* Footer Action Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
               <div className="text-xs text-slate-500 text-start">
                 {settings?.updated_at ? (
                   <span>
                     {ar ? "آخر تحديث مسجّل: " : "Last policy update: "}
-                    <span dir="ltr" className="font-mono font-semibold text-slate-700">
-                      {new Date(settings.updated_at).toLocaleString(ar ? "ar-EG" : "en-US")}
+                    <span className="ltr-nums font-mono font-semibold text-slate-700">
+                      {formatDateTime(settings.updated_at, locale)}
                     </span>
                   </span>
                 ) : (

@@ -12,14 +12,17 @@ import {
   LogOut,
   AlertCircle,
   CheckCircle2,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { changeMyProviderPassword, formatProviderError, getProviderMe, getProviderAuthorization, providerSend, updateProviderMemberProfile, type ProviderMe } from "@/lib/provider-api";
 import { useProviderAuthz } from "@/components/auth/ProviderAuthorizationProvider";
 import { capabilityLabel } from "@/lib/providerCapabilitiesCatalog";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
-import { StatusBadge } from "@/components/ui/StatusBadge";
+import { StatusBadge, resolveStatusLabel } from "@/components/ui/StatusBadge";
 
 export default function ProfilePage() {
   const { locale } = useLanguage();
@@ -31,6 +34,9 @@ export default function ProfilePage() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -86,6 +92,13 @@ export default function ProfilePage() {
     catch (caught) { setError(formatProviderError(caught, locale)); } finally { setSaving(false); }
   }
 
+  const expiryDateTime = me
+    ? formatDateTime(me.absolute_expires_at, locale, { isolate: false })
+    : "—";
+  const expiryTime = expiryDateTime.includes(" ")
+    ? expiryDateTime.split(" ")[1]
+    : expiryDateTime;
+
   return (
     <section className="space-y-6">
       <PageHeader
@@ -136,15 +149,15 @@ export default function ProfilePage() {
         me && (
           <>
             <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm text-start dark:border-slate-700 dark:bg-slate-900"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs text-slate-500">{ar ? "الاسم المعروض" : "Display name"}</div><div className="text-lg font-bold">{me.display_name || me.email.split("@")[0]}</div></div><button className="btn-outline" onClick={() => setEditingName(!editingName)}>{ar ? "تعديل الاسم" : "Edit Display Name"}</button></div>{editingName && <form onSubmit={e => void saveName(e)} className="mt-4 flex flex-wrap gap-2"><input className="input flex-1" value={displayName} onChange={e => setDisplayName(e.target.value)} aria-label={ar ? "الاسم المعروض" : "Display name"} /><button disabled={saving} type="submit" className="btn-primary">{ar ? "حفظ" : "Save"}</button></form>}</div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 items-stretch gap-4">
               <StatCard
                 label={ar ? "حالة الحساب" : "Account Status"}
-                value={me.status === "ACTIVE" ? (ar ? "نشط" : "Active") : me.status}
+                value={resolveStatusLabel(me.status, locale)}
                 tone="emerald"
                 icon={<CheckCircle2 className="h-5 w-5" />}
                 badge={<StatusBadge status={me.status} dot />}
                 subtitle={
-                  <span dir="ltr" className="font-mono text-xs">
+                  <span dir="ltr" className="inline-block font-mono text-xs text-slate-600">
                     {me.email}
                   </span>
                 }
@@ -164,11 +177,15 @@ export default function ProfilePage() {
                 tone={me.mfa_enrolled ? "primary" : "slate"}
                 icon={<KeyRound className="h-5 w-5" />}
                 badge={
-                  <StatusBadge
-                    variant={me.mfa_enrolled ? "success" : "neutral"}
-                    label={me.mfa_policy ? me.mfa_policy.toUpperCase() : "MFA"}
-                    dot
-                  />
+                  me.mfa_policy ? (
+                    <StatusBadge status={me.mfa_policy} dot />
+                  ) : (
+                    <StatusBadge
+                      variant={me.mfa_enrolled ? "success" : "neutral"}
+                      label={ar ? "المصادقة الثنائية" : "MFA"}
+                      dot
+                    />
+                  )
                 }
                 subtitle={
                   <Link
@@ -182,10 +199,7 @@ export default function ProfilePage() {
 
               <StatCard
                 label={ar ? "صلاحية جلسة الإدارة" : "Session Expiry"}
-                value={new Date(me.absolute_expires_at).toLocaleTimeString(
-                  ar ? "ar-EG" : "en-US",
-                  { hour: "2-digit", minute: "2-digit" },
-                )}
+                value={<span className="ltr-nums">{expiryTime}</span>}
                 tone="amber"
                 icon={<Clock className="h-5 w-5" />}
                 badge={
@@ -202,26 +216,28 @@ export default function ProfilePage() {
                     }
                   />
                 }
-                subtitle={new Date(me.absolute_expires_at).toLocaleDateString(
-                  ar ? "ar-EG" : "en-US",
-                )}
+                subtitle={
+                  <span className="ltr-nums font-mono text-xs text-slate-600">
+                    {formatDate(me.absolute_expires_at, locale)}
+                  </span>
+                }
               />
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-5 text-start">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-5 text-start">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
                     {ar ? "الصلاحيات المسندة لحسابك" : "Assigned Provider Capabilities"}
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                     {ar
                       ? "يتم التحقق من هذه الصلاحيات على مستوى قاعدة البيانات والخادم في كل طلب."
                       : "Enforced server-side and at the PostgreSQL authority layer on every request."}
                   </p>
                 </div>
                 <span
-                  className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-mono font-semibold text-slate-600"
+                  className="inline-flex w-fit items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-mono font-semibold text-slate-600"
                   title={
                     ar
                       ? `إصدار تفويض الصلاحيات #${me.authorization_version}`
@@ -232,7 +248,7 @@ export default function ProfilePage() {
                 </span>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2.5">
                 {capabilities.length === 0 ? (
                   <span className="text-sm text-slate-500">
                     {ar ? "لا توجد صلاحيات إضافية مسندة." : "No capabilities assigned."}
@@ -249,11 +265,11 @@ export default function ProfilePage() {
                 )}
               </div>
 
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
+              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="text-xs text-slate-500">
                   {ar ? "بدأت الجلسة في: " : "Authenticated at: "}
-                  <span dir="ltr" className="font-mono font-semibold text-slate-700">
-                    {new Date(me.authenticated_at).toLocaleString(ar ? "ar-EG" : "en-US")}
+                  <span className="ltr-nums font-mono font-semibold text-slate-700">
+                    {formatDateTime(me.authenticated_at, locale)}
                   </span>
                 </div>
                 <button type="button" onClick={() => void signOut()} className="btn-danger">
@@ -262,7 +278,137 @@ export default function ProfilePage() {
                 </button>
               </div>
             </div>
-            <form onSubmit={e => void changePassword(e)} className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm space-y-4 text-start dark:border-slate-700 dark:bg-slate-900"><h2 className="text-base font-bold">{ar ? "تغيير كلمة المرور" : "Change Password"}</h2><p className="text-xs text-slate-500">{ar ? "بعد التغيير ستحتاج إلى تسجيل الدخول مجددًا." : "You will need to sign in again after changing your password."}</p><label className="block text-sm">{ar ? "كلمة المرور الحالية" : "Current password"}<input required type="password" className="input mt-1 w-full" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></label><label className="block text-sm">{ar ? "كلمة المرور الجديدة" : "New password"}<input required type="password" minLength={12} className="input mt-1 w-full" value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label><label className="block text-sm">{ar ? "تأكيد كلمة المرور" : "Confirm password"}<input required type="password" minLength={12} className="input mt-1 w-full" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label><button disabled={saving} type="submit" className="btn-primary">{ar ? "تغيير كلمة المرور" : "Change Password"}</button></form>
+
+            <form
+              onSubmit={(e) => void changePassword(e)}
+              className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs space-y-4 text-start dark:border-slate-700 dark:bg-slate-900"
+            >
+              <div className="border-b border-slate-100 pb-3.5 dark:border-slate-700">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  {ar ? "تغيير كلمة المرور" : "Change Password"}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                  {ar
+                    ? "بعد التغيير ستحتاج إلى تسجيل الدخول مجددًا."
+                    : "You will need to sign in again after changing your password."}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                  <span>{ar ? "كلمة المرور الحالية" : "Current password"}</span>
+                  <div dir="ltr" className="relative mt-1.5">
+                    <input
+                      required
+                      type={showCurrentPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      className="input w-full ps-3.5 pe-11"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword((prev) => !prev)}
+                      aria-label={
+                        showCurrentPassword
+                          ? ar
+                            ? "إخفاء كلمة المرور الحالية"
+                            : "Hide current password"
+                          : ar
+                            ? "إظهار كلمة المرور الحالية"
+                            : "Show current password"
+                      }
+                      aria-pressed={showCurrentPassword}
+                      className="absolute top-1/2 -translate-y-1/2 end-2.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 transition-colors"
+                    >
+                      {showCurrentPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </label>
+
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                  <span>{ar ? "كلمة المرور الجديدة" : "New password"}</span>
+                  <div dir="ltr" className="relative mt-1.5">
+                    <input
+                      required
+                      type={showNewPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      minLength={12}
+                      className="input w-full ps-3.5 pe-11"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      aria-label={
+                        showNewPassword
+                          ? ar
+                            ? "إخفاء كلمة المرور الجديدة"
+                            : "Hide new password"
+                          : ar
+                            ? "إظهار كلمة المرور الجديدة"
+                            : "Show new password"
+                      }
+                      aria-pressed={showNewPassword}
+                      className="absolute top-1/2 -translate-y-1/2 end-2.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 transition-colors"
+                    >
+                      {showNewPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </label>
+
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                  <span>{ar ? "تأكيد كلمة المرور" : "Confirm password"}</span>
+                  <div dir="ltr" className="relative mt-1.5">
+                    <input
+                      required
+                      type={showConfirmPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      minLength={12}
+                      className="input w-full ps-3.5 pe-11"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      aria-label={
+                        showConfirmPassword
+                          ? ar
+                            ? "إخفاء تأكيد كلمة المرور"
+                            : "Hide confirm password"
+                          : ar
+                            ? "إظهار تأكيد كلمة المرور"
+                            : "Show confirm password"
+                      }
+                      aria-pressed={showConfirmPassword}
+                      className="absolute top-1/2 -translate-y-1/2 end-2.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 transition-colors"
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </label>
+              </div>
+
+              <div className="pt-1 flex justify-end">
+                <button disabled={saving} type="submit" className="btn-primary">
+                  {ar ? "تغيير كلمة المرور" : "Change Password"}
+                </button>
+              </div>
+            </form>
           </>
         )
       )}
