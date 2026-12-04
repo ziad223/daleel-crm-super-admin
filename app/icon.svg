@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="obsidianBg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171C28" />
+      <stop offset="55%" stop-color="#0B0E15" />
+      <stop offset="100%" stop-color="#06080C" />
+    </linearGradient>
+    <linearGradient id="obsidianRim" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#94A3B8" stop-opacity="0.55" />
+      <stop offset="50%" stop-color="#334155" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#CBD5E1" stop-opacity="0.45" />
+    </linearGradient>
+    <linearGradient id="metallicSilver" x1="12" y1="14" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="32%" stop-color="#CBD5E1" />
+      <stop offset="68%" stop-color="#94A3B8" />
+      <stop offset="100%" stop-color="#F1F5F9" />
+    </linearGradient>
+    <linearGradient id="nuqtaSilver" x1="26" y1="10" x2="38" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#CBD5E1" />
+      <stop offset="100%" stop-color="#94A3B8" />
+    </linearGradient>
+    <linearGradient id="emeraldRibbon" x1="14" y1="44" x2="33" y2="53" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#059669" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+    <linearGradient id="crimsonRibbon" x1="33" y1="53" x2="50" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EF4444" />
+      <stop offset="100%" stop-color="#DC2626" />
+    </linearGradient>
+  </defs>
+
+  <!-- Obsidian Rounded Square Frame -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#obsidianBg)" stroke="url(#obsidianRim)" stroke-width="1.5" />
+
+  <!-- Subtle Top Specular Edge -->
+  <path d="M16 3.25H48" stroke="#E2E8F0" stroke-opacity="0.22" stroke-width="1" stroke-linecap="round" />
+
+  <!-- Signature Diamond Nuqta (Arabic Noon Dot) -->
+  <polygon points="32,11 38.5,17.5 32,24 25.5,17.5" fill="url(#nuqtaSilver)" />
+
+  <!-- Sculptural Metallic Silver Noon (ن) Calligraphic Ribbon Bowl -->
+  <path
+    d="M46.5 24.5C48.5 30 48.2 37.5 44.2 42.8C40.6 47.4 35.6 49.6 30.8 49.4C24.4 49.2 18.8 45.8 16.4 40.2C14.7 36.2 15.2 31.2 17.6 27.6C18.5 26.2 20.5 26.5 20.8 28.1C21.6 32.1 23.6 36.5 27.2 38.7C30.8 40.9 35.4 40.5 38.5 37.7C41.4 35.1 42.4 30.8 41.8 26.8C41.5 24.9 43.3 23.4 45.2 23.8C45.8 23.9 46.3 24.1 46.5 24.5Z"
+    fill="url(#metallicSilver)"
+  />
+
+  <!-- Emerald & Crimson Underside Ribbon Accents -->
+  <path
+    d="M17.5 44.8C21.2 49.4 26.6 52.1 32.4 52.3"
+    stroke="url(#emeraldRibbon)"
+    stroke-width="3"
+    stroke-linecap="round"
+  />
+  <path
+    d="M34.8 52.1C40.1 51.4 44.8 48.6 47.8 44.2"
+    stroke="url(#crimsonRibbon)"
+    stroke-width="3"
+    stroke-linecap="round"
+  />
+</svg>

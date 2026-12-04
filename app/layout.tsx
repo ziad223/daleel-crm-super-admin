@@ -13,8 +13,9 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: "Nadheed CRM | Super Admin",
-  description: "Platform Control Plane & Super Admin Console",
+  title: "نضيد CRM — لوحة إدارة المنصة | NadheedCRM",
+  description:
+    "نضيد CRM — لوحة إدارة المنصة والتحكم المركزي في الشركات والاشتراكات والأمان | NadheedCRM Platform Control Plane & Super Admin Console",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

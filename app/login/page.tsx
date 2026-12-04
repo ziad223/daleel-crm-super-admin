@@ -3,10 +3,11 @@
 import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 import QRCode from "qrcode";
-import { Shield, Lock, Mail, KeyRound, Copy, Check, Download } from "lucide-react";
+import { Lock, Mail, KeyRound, Copy, Check, Download } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { formatBase32Secret } from "@/lib/provider-mfa-settings";
 import { FormField } from "@/components/ui/FormField";
+import { NadheedLogo } from "@/components/brand/NadheedLogo";
 
 type LoginState = "CREDENTIALS" | "MFA_REQUIRED" | "MFA_ENROLLMENT_REQUIRED" | "RECOVERY_CODES";
 type FactorInputMode = "totp" | "recovery";
@@ -194,8 +195,8 @@ export default function LoginPage() {
     >
       <div className="w-full max-w-md rounded-2xl border border-slate-200/90 bg-white p-8 shadow-xl space-y-6 text-start">
         <div className="space-y-2">
-          <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary-soft)] border border-[var(--primary-border)] text-[var(--primary)]">
-            <Shield className="h-6 w-6" />
+          <div className="mb-1">
+            <NadheedLogo variant="login" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900">
             {ar ? "دخول إدارة المنصة" : "Platform Administration"}

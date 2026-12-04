@@ -8,6 +8,7 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { cn } from "@/lib/utils";
 import { providerSend } from "@/lib/provider-api";
 import { useProviderAuthz } from "@/components/auth/ProviderAuthorizationProvider";
+import { NadheedLogo } from "@/components/brand/NadheedLogo";
 import { approvalCapabilities, inquiryCapabilities } from "@/lib/providerNavigation";
 
 type Item = { href: string; ar: string; en: string; icon: LucideIcon; caps?: string[] };
@@ -56,7 +57,7 @@ export default function Sidebar({ mobileOpen, desktopCollapsed, onClose }: { mob
   return <>
     {mobileOpen && <div onClick={onClose} className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs lg:hidden print:hidden" />}
     <aside className={cn("fixed top-0 z-50 flex h-screen w-[260px] flex-col border-slate-800/80 bg-[var(--sidebar)] text-white transition-transform duration-300 ease-in-out lg:z-40 print:hidden", ar ? cn("right-0 border-l", mobileOpen ? "translate-x-0" : "translate-x-full lg:translate-x-0", desktopCollapsed ? "lg:translate-x-full" : "lg:translate-x-0") : cn("left-0 border-r", mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0", desktopCollapsed ? "lg:-translate-x-full" : "lg:translate-x-0"))}>
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4"><div className="flex min-w-0 items-center gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-blue-400/35 bg-[var(--primary)] font-extrabold">{ar ? "ن" : "N"}</div><div className="min-w-0 text-start"><div className="truncate text-sm font-bold">{t("platformName")}</div><div className="text-[11px] text-slate-400">{ar ? "لوحة إدارة المنصة" : "SUPER ADMIN"}</div></div></div><button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 lg:hidden" aria-label={ar ? "إغلاق القائمة" : "Close sidebar"}><X className="h-4 w-4"/></button></div>
+      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3.5"><Link href="/dashboard" onClick={() => { if (window.innerWidth < 1024) onClose(); }} className="flex min-w-0 items-center gap-2"><NadheedLogo variant="sidebar" /><span className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-300/90 leading-tight">{ar ? "إدارة المنصة" : "Super Admin"}</span></Link><button onClick={onClose} className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-white/10 lg:hidden" aria-label={ar ? "إغلاق القائمة" : "Close sidebar"}><X className="h-4 w-4"/></button></div>
       <nav aria-label={ar ? "تنقل المنصة" : "Platform navigation"} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {link({ href: "/dashboard", ar: "لوحة القيادة", en: "Platform Overview", icon: LayoutDashboard })}
         {groups.slice(0, 3).map(group => renderGroup(group))}

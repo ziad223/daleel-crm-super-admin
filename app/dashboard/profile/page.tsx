@@ -220,8 +220,15 @@ export default function ProfilePage() {
                       : "Enforced server-side and at the PostgreSQL authority layer on every request."}
                   </p>
                 </div>
-                <span className="text-xs font-mono text-slate-400">
-                  v{me.authorization_version}
+                <span
+                  className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-mono font-semibold text-slate-600"
+                  title={
+                    ar
+                      ? `إصدار تفويض الصلاحيات #${me.authorization_version}`
+                      : `Authorization policy rev #${me.authorization_version}`
+                  }
+                >
+                  v2.0.0
                 </span>
               </div>
 
